@@ -5,10 +5,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.config import settings
-from app.db import get_db
+from app.core.config import settings
+from app.persistence.database import get_db
 from app.main import app
-from app.models import Course
+from app.persistence.models import Course
 
 
 def clear_test_data(connection) -> None:

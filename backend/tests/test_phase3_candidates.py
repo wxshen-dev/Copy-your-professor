@@ -3,10 +3,10 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 
-from app.models import CandidateChange
-from app.config import settings
-from app.llm import ConceptSuggestions, SuggestedConcept
-import app.candidates as candidate_module
+from app.persistence.models import CandidateChange
+from app.core.config import settings
+from app.integrations.llm import ConceptSuggestions, SuggestedConcept
+import app.services.candidates as candidate_module
 from test_phase1 import client, database  # noqa: F401
 from test_phase3_lens import course_source
 

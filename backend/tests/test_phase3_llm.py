@@ -7,8 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import app.llm as llm
-from app.config import settings
+import app.integrations.llm as llm
+from app.core.config import settings
 
 
 def test_text_cli_is_disabled_by_default(monkeypatch) -> None:

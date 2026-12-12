@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 
-from app.models import KnowledgePoint
+from app.persistence.models import KnowledgePoint
 from test_phase1 import client, database  # noqa: F401 — shared isolated PostgreSQL fixtures
 
 

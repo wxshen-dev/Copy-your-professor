@@ -3,11 +3,11 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 
-from app.models import TranscriptSegment
-from app.config import settings
-from app.llm import ClassroomAnswer
-import app.live as live_module
-import app.live_audio as audio_module
+from app.persistence.models import TranscriptSegment
+from app.core.config import settings
+from app.integrations.llm import ClassroomAnswer
+import app.services.live as live_module
+import app.services.live_audio as audio_module
 from test_phase1 import client, database  # noqa: F401
 
 
@@ -192,7 +192,7 @@ def test_anonymous_speakers_remain_stable_in_postgresql(client: TestClient, data
     rows = client.get(f"/lectures/{lecture}/segments").json()["items"]
     assert [row["speaker"] for row in rows] == ["Speaker 1", "Speaker 1", "Speaker 2", None]
     with sessions() as db:
-        from app.models import LectureSession
+        from app.persistence.models import LectureSession
         profiles = db.get(LectureSession, lecture).speaker_profiles
         assert [row["number"] for row in profiles] == [1, 2]
         assert [row["count"] for row in profiles] == [2, 1]
@@ -205,7 +205,7 @@ def test_anonymous_speakers_remain_stable_in_postgresql(client: TestClient, data
 
 def test_first_voice_returns_after_two_other_speakers(client: TestClient, database, monkeypatch) -> None:
     from math import sqrt
-    from app.models import LectureSession
+    from app.persistence.models import LectureSession
 
     _, sessions = database
     monkeypatch.setattr(audio_module, "SessionLocal", sessions)

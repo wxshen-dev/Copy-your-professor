@@ -6,9 +6,9 @@ from pathlib import Path
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
-from app.config import settings
-from app.learning import add_prepared_material, prepare_material
-from app.models import ConceptGroup, Course, EvidenceRecord, KnowledgePoint, KnowledgeRelation, ProfessorSignal, ReasoningRoute, RouteStep, SourcePassage
+from app.core.config import settings
+from app.services.materials import add_prepared_material, prepare_material
+from app.persistence.models import ConceptGroup, Course, EvidenceRecord, KnowledgePoint, KnowledgeRelation, ProfessorSignal, ReasoningRoute, RouteStep, SourcePassage
 
 
 ROOT = Path(__file__).resolve().parents[1]

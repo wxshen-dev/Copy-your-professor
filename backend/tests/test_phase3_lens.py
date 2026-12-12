@@ -3,7 +3,7 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 
-from app.models import EvidenceRecord, ProfessorSignal
+from app.persistence.models import EvidenceRecord, ProfessorSignal
 from test_phase1 import client, database  # noqa: F401
 
 

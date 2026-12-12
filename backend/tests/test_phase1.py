@@ -8,10 +8,10 @@ from sqlalchemy import create_engine, event, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.config import settings
-from app.db import get_db
+from app.core.config import settings
+from app.persistence.database import get_db
 from app.main import app
-from app.models import Course, KnowledgePoint, Material, SourcePassage, StudyTask
+from app.persistence.models import Course, KnowledgePoint, Material, SourcePassage, StudyTask
 from test_phase0 import clear_test_data
 
 

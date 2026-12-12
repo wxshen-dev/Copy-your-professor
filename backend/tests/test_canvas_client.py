@@ -6,12 +6,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.canvas_api import get_canvas
-from app.canvas_client import CanvasClient, CanvasError
-from app.config import settings
-from app.db import get_db
+from app.api.canvas import get_canvas
+from app.integrations.canvas_client import CanvasClient, CanvasError
+from app.core.config import settings
+from app.persistence.database import get_db
 from app.main import app
-from app.models import CanvasResource, Course, CourseModule, Material, ModuleItem, SourcePassage
+from app.persistence.models import CanvasResource, Course, CourseModule, Material, ModuleItem, SourcePassage
 from test_phase0 import clear_test_data
 
 

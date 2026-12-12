@@ -9,15 +9,15 @@ import uvicorn
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.config import settings  # noqa: E402
+from app.core.config import settings  # noqa: E402
 
 assert settings.test_database_url and settings.test_database_url.endswith("/cyp_test")
 settings.database_url = settings.test_database_url
 settings.canvas_base_url = "https://canvas.test"
 settings.canvas_token = "TEST_FIXTURE_ONLY"
 
-from app.canvas_api import get_canvas  # noqa: E402
-from app.canvas_client import CanvasClient  # noqa: E402
+from app.api.canvas import get_canvas  # noqa: E402
+from app.integrations.canvas_client import CanvasClient  # noqa: E402
 from app.main import app  # noqa: E402
 
 

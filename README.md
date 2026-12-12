@@ -22,7 +22,7 @@
 - 数据：本机 PostgreSQL 16；原始上传文件保存在本机 `data/`。
 - 音频：本地 `faster-whisper` 转写与 [3D-Speaker](https://github.com/modelscope/3D-Speaker) 声音特征模型；不上传原始录音。课堂运行期间的临时声音特征保存在本机 PostgreSQL，结束课堂时清除，最终转写及匿名编号保留。
 
-代码位于 `backend/` 和 `frontend/`；数据库迁移位于 `backend/alembic/versions/`。`qa/` 保存阶段记录与非真实账号测试工具。
+后端按 `api/`、`services/`、`contracts/`、`persistence/`、`integrations/`、`core/` 分层；前端按 `app/`、`features/`、`shared/api/`、`shared/ui/` 分工。数据库迁移位于 `backend/alembic/versions/`，`qa/` 保存阶段记录与非真实账号测试工具。文件归属与依赖方向见 [架构说明](ARCHITECTURE.md)。
 
 ## 本机启动（Windows PowerShell）
 
@@ -62,6 +62,6 @@ Push-Location frontend; npm run build; Pop-Location
 
 ## 设计与本机参考文件
 
-[AGENTS.md](AGENTS.md) 定义长期开发规范；[设计文档](Copy_Your_Professor_DESIGN_v0.5.md)、[实施计划](IMPLEMENTATION_PLAN.md) 和 [前端验收标准](FRONTEND_ACCEPTANCE.md) 定义产品与界面要求。原型 HTML、课程知识图、课程 fixture、原型截图和设计压缩包只保留在本机，**不提交到 GitHub**。因此新克隆的仓库可以开发通用课程流程，但若要复现原型视觉对比或本机课程参考视图，需要由文件持有人自行放回相应的本机路径。
+[AGENTS.md](AGENTS.md) 定义长期开发规范；[架构说明](ARCHITECTURE.md) 标明代码归属与依赖方向；[设计文档](Copy_Your_Professor_DESIGN_v0.5.md)、[实施计划](IMPLEMENTATION_PLAN.md) 和 [前端验收标准](FRONTEND_ACCEPTANCE.md) 定义产品与界面要求。原型 HTML、课程知识图、课程 fixture、原型截图和设计压缩包只保留在本机，**不提交到 GitHub**。这些文件由 `.gitignore` 排除；已被 Git 跟踪的文件仍需单独从索引移除。因此新克隆的仓库可以开发通用课程流程，但若要复现原型视觉对比或本机课程参考视图，需要由文件持有人自行放回相应的本机路径。
 
 本项目目前是开发中的本机原型；请以各阶段 `qa/phase-*.md` 的实际测试结果和未验证项为准。
