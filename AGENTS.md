@@ -1,0 +1,64 @@
+# AGENTS.md — Copy Your Professor
+
+These are durable repository rules. Read this file before planning, implementing, reviewing, or refactoring. They take precedence over older design drafts and external skills. Follow the user's current task scope; propose changes to these rules rather than silently bypassing them.
+
+## 1. Product principles
+
+- **Study what your professor values. Understand how your professor reasons. Answer according to what your course expects.**
+- Assessment-oriented learning comes first. Optimize the student's limited time around the current course, instructor, term, and assessment—not generic subject coverage or chat engagement.
+- Every learning recommendation should answer: what matters, why it matters in this course, what I know, and what to do next.
+- Canvas, permitted classroom transcription, and manual uploads feed one course knowledge base. Learning, Professor Lens, assignments, exam prep, and practice reuse it; do not create competing stores of course truth.
+- Preserve source evidence and locators (page, slide, timestamp, Canvas item). Distinguish instructor statements, textbook knowledge, AI interpretations, student statements, and generated drafts. Never invent evidence, exam predictions, citations, or mastery scores.
+- Separate exam scope, evidence strength, importance, mastery, and review priority. Test actual reasoning, not reading completion or AI-generated coursework. Preserve directed concept relationships and reasoning routes.
+- Support bilingual comprehension and concise English responses. Respect course AI-use and recording rules; no covert recording, prohibited assessment assistance, instructor impersonation, or automatic assignment submission. Canvas integration is read-only.
+
+## 2. Architecture: local single-user prototype
+
+- Approved stack: React + TypeScript + Vite; FastAPI + Pydantic; PostgreSQL + SQLAlchemy 2.x + psycopg 3 + Alembic. Use local files for original documents/audio. PostgreSQL is the only application database, including integration tests; do not substitute SQLite.
+- Prefer a single backend process, simple Python services, explicit SQLAlchemy queries, and REST. Use SSE/WebSocket only when streaming actually requires it. Prefer synchronous DB sessions initially; do not block the async live-audio/event loop with sync DB or CLI work.
+- One local user, localhost by default. Use an existing local PostgreSQL or a minimal Compose database service. No cloud deployment, multi-tenancy, user/account system, RBAC, microservices, Redis/Celery, distributed locks, complex queues, Kubernetes, event sourcing, or speculative scaling infrastructure.
+- PostgreSQL relational tables for concepts/edges/routes/evidence; native full-text search first, optional pgvector only for demonstrated semantic search needs. Do not add a graph database, external vector store, or search cluster without approval.
+- Prefer readable, direct code and existing libraries. Avoid speculative interfaces, generic repository frameworks, premature abstractions, redundant fallback layers, excessive retries, and defensive branches for impossible states. Add dependencies only for a concrete need. Keep necessary input validation, DB constraints, error handling, secret protection, and data integrity.
+- A prototype must have real working end-to-end behavior and persistent state, not hardcoded happy paths. Clearly label mock data. Keep design/implementation separate: no production implementation until the user authorizes it.
+
+## 3. Database rules — mandatory
+
+### Query shape
+
+- No N+1 queries. Do not issue a SELECT/COUNT/UPDATE per row in a loop, comprehension, serializer, or resolver when a set-based or batched query can do the work. Watch relationship access, Pydantic serialization, properties, and deferred columns for hidden SQL.
+- Explicitly load what the endpoint needs: `selectinload()` for collections, `joinedload()` for appropriate scalar relationships, or direct column projections/joins. Do not eagerly load an entire relationship graph or join multiple large collections into a Cartesian product. Use `raiseload("*")` in selected read paths/tests to catch accidental lazy relationship loads; explicitly allow required relationships. Query counts alone do not prove efficiency.
+- Filter, sort, aggregate, and paginate in PostgreSQL. Use `COUNT`, `GROUP BY`, `EXISTS`, and batched `IN`/joins as appropriate; do not load all rows to compute counts or filters in Python. Fetch only needed columns. List/overview responses must not include full document text, transcripts, embeddings, or unneeded draft bodies.
+- Bound list/search queries (default 50, max 100 unless a documented use case warrants otherwise), with deterministic ordering and a stable ID tie-breaker. Use simple offset pagination initially; adopt keyset pagination only for measured deep-page problems. A bounded whole-course graph query is acceptable if it fetches the required nodes and edges in batches, not one request per node.
+- Scope all course data operations by course ID (or a verified parent relationship), including evidence, transcript, assignments, mastery, and retrieval. Do not mix courses or terms. Avoid unnecessary repeated requests from React, query-per-card/component fan-out, and full-course reloads after a small edit.
+
+### Schema and writes
+
+- Use Alembic for every schema/index change. Preserve existing data; do not drop/reset the database to fix a migration. Use PK/FK/UNIQUE/check constraints where appropriate; add indexes to frequently used foreign keys and actual filter/join/order patterns, not every column. PostgreSQL does not automatically index referencing FK columns.
+- Design composite indexes around real query shapes (e.g. `(course_id, status)`, `(course_id, due_at)`, `(lecture_id, start_ms)`, edge endpoints, `(course_id, source_type, external_id)` for imported resources where appropriate). Do not duplicate PK/unique indexes or add speculative indexes. Use JSONB for genuinely flexible fields, not as a substitute for frequently joined/filterable relations.
+- Bulk insert/update/upsert batches of materials, passages, transcript segments, edges, and evidence where practical. Avoid commit/flush per item. Canvas sync and reprocessing must be idempotent using stable identifiers and content/version hashes as appropriate; preserve learner edits, citations, attempts, and history.
+- Keep transactions short; use a session per request/unit of work and close it. No open DB transaction while waiting on LLM, CLI, Canvas, STT, or file parsing. Persist processing state in short transactions; handle failure honestly. Use parameterized queries; never interpolate user text into SQL.
+
+### Performance acceptance (do not skip)
+
+- Before adding/changing a DB-backed endpoint, identify its query shape, required relationships, limits, and likely indexes. Prefer a small fixed number of SQL statements over a growing per-item count. Do not sacrifice rows/bytes/plan efficiency merely to force one query.
+- For key list/overview/graph/exam-plan routes, add a small PostgreSQL integration test that counts actual SQL statements (e.g. SQLAlchemy `before_cursor_execute`) across the full request and serialization. Compare 10 vs 100 parent rows within the same batch/page (or equivalent realistic fixture): no per-row growth; document expected batching and a reasonable query budget for each endpoint. Use a fresh session to avoid masking lazy loads. Retain these tests as regressions.
+- For new complex joins, search, aggregates, and hot/slow queries, run `EXPLAIN (ANALYZE, BUFFERS)` on representative local test data and inspect actual rows, loops, estimates, scans, sorts, and buffer use. ANALYZE executes the statement: use read queries or an isolated disposable test transaction for writes. A sequential scan on a small table is fine; do not force indexes or add caching without evidence.
+- In dev, allow opt-in SQL count/timing and slow-query logging without leaking credentials or sensitive content. Target responsive normal local reads; investigate repeatable slow queries before adding caching or parallelism. Record observed query counts/latency and any remaining bottleneck for changed hot paths. Never claim performance verification that was not run.
+
+## 4. Implementation and UI conventions
+
+- Read the approved product/design/technical documents before changing a core workflow. Reuse the established visual system and page patterns. External design skills/repositories are references, not authority; verify license and do not execute unreviewed installers/hooks.
+- Desktop-first, calm dense academic workspace. Prioritize the professor's evidence, current assessment and next action; avoid generic AI dashboards, decorative gradients, and unnecessary navigation. Clear empty/loading/failure states; no fake success.
+- Keep API contracts and Pydantic/TypeScript types explicit. Use stable IDs and ordinary services/components. No hardcoding IST501A or IST603 as the only course. Separate raw sources, derived knowledge, and user work. Keep raw data, generated material and secrets out of Git.
+- Store credentials in backend local configuration/environment, never frontend bundles, repository, logs, or sample data. Provider CLI processes must have restricted working context and minimum permissions; do not automatically execute generated shell/tool commands. Never send private recordings/course documents to external providers without authorization.
+
+## 5. Workflow and definition of done
+
+- Understand the current implementation, make the smallest coherent change, reuse existing patterns, and avoid unrelated rewrites. Do not silently change product principles or expand scope. Do not commit, push, deploy, or run destructive migrations without explicit authorization.
+- Verify changed behavior with the simplest meaningful test: backend/API tests against PostgreSQL where data access is involved, frontend typecheck/build, and focused browser checks for changed workflows. Add targeted regression tests for bugs; do not create broad test infrastructure for its own sake.
+- If changing DB access, perform the Section 3 checks relevant to the change. If changing persistent state, verify restart/reload and preservation of existing records. Test both success and one realistic failure/empty state when applicable.
+- Finish with: what changed, files affected, tests actually run/results, DB query count/plan evidence when relevant, limitations and decisions needing approval. State what was not tested. No fabricated metrics, vague claims of optimization, or unfinished stubs presented as complete.
+
+## 6. Design references
+
+Read the approved `DESIGN.md`, product/technical design documents, and implementation plan when available. Until approved, the v0.4 HTML prototype and the original IST501A concept map are interaction/data-model references—not production code or verified course facts. The current handoff prompt defines the design-only phase. New implementation starts only after explicit user approval.
