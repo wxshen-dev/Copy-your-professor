@@ -12,6 +12,7 @@ data/
 qa/frontend/*.png
 qa/frontend/**/*.png
 /qa/fixtures/
+/qa/materials-library.md
 /ui-reference/
 /frontend/public/reference/
 /Copy_Your_Professor_Design_Package_v0.5.zip

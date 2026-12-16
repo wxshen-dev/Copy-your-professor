@@ -38,8 +38,14 @@ def fixture(request: httpx.Request) -> httpx.Response:
     if path == "/api/v1/courses/501/pages":
         return httpx.Response(200, json=[{"url": "course-overview", "title": "Course overview", "html_url": "https://canvas.test/courses/501/pages/course-overview", "body": "<h1>Course overview</h1><p>Distinguish reliability from validity in exam answers.</p>"}])
     if path == "/api/v1/courses/501/assignments":
-        return httpx.Response(200, json=[{"id": 300, "name": "TEST FIXTURE — Method critique", "description": "<p>Critique a research design and cite the course reading.</p>", "due_at": "2027-01-05T00:00:00Z", "html_url": "https://canvas.test/courses/501/assignments/300", "points_possible": 20}])
-    if path in ("/api/v1/courses/501/discussion_topics", "/api/v1/courses/501/quizzes"):
+        return httpx.Response(200, json=[{"id": 300, "name": "TEST FIXTURE — Method critique", "description": "<p>Critique a research design and cite the course reading.</p>", "due_at": "2027-01-05T00:00:00Z", "html_url": "https://canvas.test/courses/501/assignments/300", "points_possible": 20,
+                                          "rubric": [{"description": "Course reasoning", "long_description": "Connect the design choice to validity.", "points": 10,
+                                                      "ratings": [{"description": "Clear evidence", "points": 10}]}]}])
+    if path == "/api/v1/courses/501/quizzes":
+        return httpx.Response(200, json=[{"id": 300, "title": "TEST FIXTURE — Canvas final quiz",
+                                         "due_at": "2027-01-18T09:00:00Z",
+                                         "html_url": "https://canvas.test/courses/501/quizzes/300"}])
+    if path == "/api/v1/courses/501/discussion_topics":
         return httpx.Response(200, json=[])
     if path == "/api/v1/courses/501":
         return httpx.Response(200, json={"id": 501, "syllabus_body": "<p>TEST FIXTURE — Syllabus text.</p>", "html_url": "https://canvas.test/courses/501/assignments/syllabus"})

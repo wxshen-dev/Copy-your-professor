@@ -1,6 +1,17 @@
 # Phase 2 — Canvas read-only source sync
 
-Status: **PASS with a synthetic Canvas fixture; real school integration unverified**.
+Status — **Fixture PASS. Live read-only connection and previews verified. One live course synced with partial availability.**
+
+## Live verification · 2026-12-14
+
+- Browser test through the local Vite proxy and FastAPI with the application PostgreSQL database. All four courses previewed. One course was linked and synced locally. No other course was imported. No Canvas writes, model calls or private audio processing.
+- The selected course had 17 modules and 61 item positions. Four runs including a retry consistently returned 121 resources. The 110 readable HTML originals included 59 assignment descriptions, 50 announcements and one syllabus. Nine unique locked discussions retained ten module positions. Two pages remained metadata only. Files returned HTTP 403, pages and quizzes HTTP 404. These responses do not establish why the endpoints were unavailable. Real file downloads and restricted video access remain unverified.
+- After restarting FastAPI, checked repeat import, sync from Materials, sync and retry from Settings, then compared local identity digests against the initial run. Module/item mappings, assessment IDs, material IDs/hashes, resource links to materials and 690 passage IDs/locations were stable. Verified all 110 original sizes and SHA-256 hashes. All 690 normalized passages matched text in the corresponding HTML with sequential block indices. All 120 supplied source URLs had the expected school HTTPS origin. The syllabus had no supplied web link. Checked local original HTTP 200 and browser link targets without opening each remote destination.
+- Settings clears the previous sync target on course change. Materials preserves the last sync errors, separates unparsed metadata from paged originals, and labels HTML blocks. Verified page three links, keyboard selection, empty and restricted filters, and module navigation. Assignments now pages through all 59 records. Tested Next, opening the last tab, reload with selection visible and Previous.
+- Playwright screenshots on local Chrome at 1440×900, 1024×768 and 390×844 are under ignored `data/qa/canvas-live/`. Compared with references 04, 12 and 11. Reviewed keyboard operation, focus visibility and overflow using web-design-guidelines. Matched button styling, spaced original links and restored the active assignment in the scrolling tab strip. No horizontal document overflow observed. Course fields were masked for review. This covers the Canvas workflow only. Prototype source category controls, complete AI workflows and full-page visual parity remain outside this result.
+- PostgreSQL tests in fresh isolated schemas migrated through 0025, with temporary material storage. Canvas and Phase 1 tests passed (10), Phase 7 tests passed (4). Both resource and material lists used 4 SQL statements for 10 and 100 items. Assignment list and source pack used 3 and 5 respectively at both sizes. The TypeScript and Vite build passed.
+- Local EXPLAIN (ANALYZE, BUFFERS) on the actual statements showed 100 estimated and actual rows for the bounded material query, 0.328 ms, 12 shared hits, hash joins and in-memory sorts. Module search returned 1 row vs 55 estimated, 0.266 ms, 18 hits. The 11 metadata rows took 0.036 ms. Their module lookup returned 12 rows vs 1 estimated, 17 inner loops and 36 hits in 0.078 ms. No physical reads in these samples. Recheck estimates on larger courses before considering indexes.
+- Ownership review. The Canvas route forwards the metadata filter. The catalog service scopes results and reads run errors. The materials service pages in PostgreSQL before joining module references and returns typed provenance with each material. The shared API client owns the query parameters and feature components own selection and pagination. No new storage layer or per-row requests. Existing limitation — the Canvas import service still downloads available files before comparing hashes. Unchanged file transfer costs could not be measured in this live course.
 
 ## Delivered
 
@@ -20,6 +31,6 @@ Status: **PASS with a synthetic Canvas fixture; real school integration unverifi
 
 ## Boundaries and follow-up
 
-- No real Canvas account was connected, and no school endpoint or token was tested. The fixture does not establish real institutional permissions, file-host behavior, LTI/Studio access or production latency. These remain external integration checks requiring user-provided credentials and separate authorization.
+- The original fixture run did not contact a school account. The later live run above covers one course for sync and does not establish institutional policy, file-host behavior, LTI/Studio access or general production latency.
 - Assessment metadata is persisted for later Overview/Exam Prep work; those pages are not yet complete. Large or unsupported media is represented by metadata and original links, not downloaded. The screenshot baseline is the user-provided `ui-reference/` set; the browser security policy still prevents direct prototype interaction.
 - The fixture browser QA used isolated `cyp_test`; after verification the fixture server was stopped and the ordinary FastAPI server was restored to the application database. Do not treat synthetic `FIX501` as a real course.

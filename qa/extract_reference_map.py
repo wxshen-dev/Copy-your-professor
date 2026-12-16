@@ -43,6 +43,7 @@ def main() -> None:
     edges = literal(source, "E", "[", "]")
     groups = literal(source, "COLS", "[", "]")
     routes = literal(source, "TOURS", "[", "]")
+    practice_questions = literal(prototype, "practiceQuestions", "[", "]")
     tier = literal(source, "TIER", "{", "}")
     pre_match = re.search(r"const PRE=new Set\((\[.*?\])\);", source)
     if pre_match is None:
@@ -70,7 +71,10 @@ def main() -> None:
                                  for part in prototype_nodes[item[0]]["explanation"]["parts"]],
                    }} for item in nodes],
         "edges": [{"from": item[0], "to": item[1], "label": item[2], "kind": "reference_relation"} for item in edges],
-        "routes": [{"title": route["name"], "steps": [{"node_key": step[0], "guidance": plain(step[1])} for step in route["steps"]]} for route in routes],
+        "routes": [{"title": route["name"],
+                    "question": practice_questions[0] if index == 0 else None,
+                    "steps": [{"node_key": step[0], "guidance": plain(step[1])} for step in route["steps"]]}
+                   for index, route in enumerate(routes)],
     }
     node_keys = {item["external_key"] for item in fixture["nodes"]}
     assert all(edge["from"] in node_keys and edge["to"] in node_keys for edge in fixture["edges"])

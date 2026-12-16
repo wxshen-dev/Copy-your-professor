@@ -104,7 +104,8 @@ def main() -> None:
                                      label=edge["label"], provenance="reference_fixture")
                    for edge in fixture["edges"])
         for position, route_data in enumerate(fixture["routes"], 1):
-            route = ReasoningRoute(course_id=course.id, position=position, title=route_data["title"], provenance="reference_fixture")
+            route = ReasoningRoute(course_id=course.id, position=position, title=route_data["title"],
+                                   question=route_data.get("question"), provenance="reference_fixture")
             db.add(route)
             db.flush()
             db.add_all(RouteStep(route_id=route.id, concept_id=concept_ids[step["node_key"]],
