@@ -11,7 +11,7 @@ from app.integrations.canvas_client import CanvasClient, CanvasError
 from app.core.config import settings
 from app.persistence.database import get_db
 from app.main import app
-from app.persistence.models import CanvasResource, Course, CourseModule, Material, ModuleItem, SourcePassage
+from app.persistence.models import AssessmentEvent, CanvasResource, Course, CourseModule, Material, ModuleItem, SourcePassage
 from test_phase0 import clear_test_data
 
 
@@ -68,7 +68,9 @@ def test_canvas_permission_failure_is_reported_without_token() -> None:
     assert "secret" not in str(result.value)
 
 
-def test_canvas_preview_api_uses_fixture_and_missing_config_is_honest() -> None:
+def test_canvas_preview_api_uses_fixture_and_missing_config_is_honest(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "canvas_base_url", None)
+    monkeypatch.setattr(settings, "canvas_token", None)
     with TestClient(app) as client:
         assert client.get("/canvas/status").json()["configured"] is False
         assert client.get("/canvas/courses").status_code == 503
@@ -119,8 +121,13 @@ def test_canvas_metadata_sync_is_idempotent_and_preserves_module_references() ->
         if path == "/api/v1/courses/10/pages":
             return httpx.Response(403, json={"errors": [{"message": "locked"}]})
         if path == "/api/v1/courses/10/assignments":
-            return httpx.Response(200, json=[{"id": 500, "name": "Essay", "due_at": "2027-01-05T00:00:00Z", "points_possible": 20}])
-        if path in ("/api/v1/courses/10/discussion_topics", "/api/v1/courses/10/quizzes"):
+            return httpx.Response(200, json=[{"id": 500, "name": "Essay", "due_at": "2027-01-05T00:00:00Z", "points_possible": 20,
+                                              "rubric": [{"description": "Course reasoning", "long_description": "Use assigned evidence.", "points": 10,
+                                                          "ratings": [{"description": "Strong", "points": 10}]}]}])
+        if path == "/api/v1/courses/10/quizzes":
+            return httpx.Response(200, json=[{"id": 500, "title": "Final quiz", "due_at": "2027-01-18T00:00:00Z",
+                                             "html_url": "https://canvas.test/courses/10/quizzes/500"}])
+        if path == "/api/v1/courses/10/discussion_topics":
             return httpx.Response(200, json=[])
         if path == "/api/v1/courses/10":
             return httpx.Response(200, json={"id": 10, "syllabus_body": "<p>Read the syllabus.</p>"})
@@ -144,8 +151,35 @@ def test_canvas_metadata_sync_is_idempotent_and_preserves_module_references() ->
             assert client.post("/canvas/courses/10/import").json() == {"course_id": course_id, "created": False}
             first = client.post(f"/canvas/courses/{course_id}/sync")
             assert first.status_code == 200, first.text
-            assert first.json()["status"] == "partial" and first.json()["resource_count"] == 4 and first.json()["attention_count"] == 1
+            assert first.json()["status"] == "partial" and first.json()["resource_count"] == 5 and first.json()["attention_count"] == 1
             assert "pages" in first.json()["errors"][0]
+            summary = client.get(f"/canvas/courses/{course_id}/summary").json()
+            assert "HTTP 403" in summary["last_sync"]["error"]
+            metadata = client.get(f"/canvas/courses/{course_id}/resources?metadata_only=true").json()
+            assert metadata["total"] == 3 and all(item["material_id"] is None for item in metadata["items"])
+            matches = client.get(f"/courses/{course_id}/materials", params={"search": "Week 2", "limit": 1}).json()
+            assert matches["total"] == 1
+            reading = matches["items"][0]
+            assert reading["canvas_modules"] == ["Week 1", "Week 2"]
+            assert reading["canvas_url"] == "https://canvas.test/courses/10/files/900"
+            detail = client.get(f"/courses/{course_id}/materials/{reading['id']}").json()
+            assert detail["canvas_url"] == reading["canvas_url"] and detail["origin"] == "canvas"
+            imported_exams = client.get(f"/courses/{course_id}/assessments").json()
+            assert imported_exams["total"] == 1
+            quiz_exam = imported_exams["items"][0]
+            assert quiz_exam["origin"] == "canvas_quiz" and quiz_exam["title"] == "Final quiz"
+            assert quiz_exam["html_url"] == "https://canvas.test/courses/10/quizzes/500"
+            with sessions() as session:
+                origins = set(session.scalars(select(AssessmentEvent.origin).where(AssessmentEvent.course_id == course_id)).all())
+                assert origins == {"canvas_assignment", "canvas_quiz"}
+                rubric = session.scalar(select(AssessmentEvent.canvas_rubric).where(
+                    AssessmentEvent.course_id == course_id, AssessmentEvent.origin == "canvas_assignment",
+                    AssessmentEvent.external_id == 500,
+                ))
+            assert rubric[0]["description"] == "Course reasoning"
+            assert rubric[0]["ratings"][0]["points"] == 10
+            assert client.patch(f"/courses/{course_id}/assessments/{quiz_exam['id']}", json={"title": "Overwrite Canvas"}).status_code == 422
+            assert client.patch(f"/courses/{course_id}/assessments/{quiz_exam['id']}", json={"scope_note": "Student rule note"}).status_code == 200
             with sessions() as session:
                 syllabus = session.scalar(select(CanvasResource).where(CanvasResource.course_id == course_id, CanvasResource.resource_type == "syllabus"))
                 assert syllabus is not None and syllabus.status == "ready" and syllabus.material_id is not None
@@ -163,7 +197,8 @@ def test_canvas_metadata_sync_is_idempotent_and_preserves_module_references() ->
             assert file_concept.status_code == 201
             assert client.post(f"/courses/{course_id}/attempts", json={"concept_id": file_concept.json()["id"], "answer_text": "Repeated consistency", "self_rating": "partial"}).status_code == 201
             second = client.post(f"/canvas/courses/{course_id}/sync/{first.json()['run_id']}/retry")
-            assert second.status_code == 200 and second.json()["resource_count"] == 4
+            assert second.status_code == 200 and second.json()["resource_count"] == 5
+            assert client.get(f"/courses/{course_id}/assessments").json()["items"][0]["scope_note"] == "Student rule note"
             assert client.get(f"/canvas/courses/{course_id}/sync/{second.json()['run_id']}").json()["status"] == "partial"
             assert client.get(f"/courses/{course_id}/concepts/{concept.json()['id']}").json()["source_passage_id"] == passage_id
             assert client.get(f"/courses/{course_id}/attempts?concept_id={concept.json()['id']}").json()["total"] == 1
@@ -186,7 +221,7 @@ def test_canvas_metadata_sync_is_idempotent_and_preserves_module_references() ->
         with sessions() as session:
             assert session.scalar(select(func.count(CourseModule.id))) == 2
             assert session.scalar(select(func.count(ModuleItem.id))) == 3
-            assert session.scalar(select(func.count(CanvasResource.id))) == 4
+            assert session.scalar(select(func.count(CanvasResource.id))) == 5
             assert session.scalar(select(func.count(Material.id))) == 3
             assert session.get(CanvasResource, syllabus.id).material_id == material_id
             rows = session.execute(select(ModuleItem.canvas_resource_id).order_by(ModuleItem.id)).scalars().all()

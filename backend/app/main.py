@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.api.categories import router as category_router
 from app.api.courses import router as course_router
 from app.api.errors import use_case_error_response
 from app.core.errors import UseCaseError
@@ -14,9 +15,18 @@ from app.api.lens import router as lens_router
 from app.api.live import router as live_router
 from app.api.live_audio import router as live_audio_router
 from app.api.learning import router as learning_router
+from app.api.references import router as reference_router
+from app.api.exam import router as exam_router
+from app.api.practice import router as practice_router
+from app.api.study import router as study_router
+from app.api.mock_exam import router as mock_exam_router
 
 
-app = FastAPI(title="Copy Your Professor", version="0.1.0")
+app = FastAPI(
+    title="CourseLens",
+    description="AI study assistant for organizing course materials, tracking weekly work and reviewing course evidence.",
+    version="0.1.0",
+)
 app.add_exception_handler(UseCaseError, use_case_error_response)
 app.add_middleware(
     CORSMiddleware,
@@ -25,7 +35,13 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 app.include_router(course_router)
+app.include_router(category_router)
 app.include_router(learning_router)
+app.include_router(reference_router)
+app.include_router(exam_router)
+app.include_router(practice_router)
+app.include_router(study_router)
+app.include_router(mock_exam_router)
 app.include_router(canvas_router)
 app.include_router(graph_router)
 app.include_router(lens_router)

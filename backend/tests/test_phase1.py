@@ -112,9 +112,9 @@ def test_upload_failure_is_visible_and_material_list_has_fixed_query_count(clien
 
     event.listen(engine, "before_cursor_execute", count_sql)
     try:
-        first = client.get(f"/courses/{course_id}/materials?limit=100")
+        first = client.get(f"/courses/{course_id}/materials?limit=100&status=ready")
         first_count = len(statements)
-        assert first.status_code == 200 and first.json()["total"] == 12
+        assert first.status_code == 200 and first.json()["total"] == 10 and len(first.json()["items"]) == 10
         statements.clear()
         with sessions() as session:
             session.add_all(
@@ -123,9 +123,9 @@ def test_upload_failure_is_visible_and_material_list_has_fixed_query_count(clien
             )
             session.commit()
         statements.clear()
-        second = client.get(f"/courses/{course_id}/materials?limit=100")
+        second = client.get(f"/courses/{course_id}/materials?limit=100&status=ready")
         second_count = len(statements)
-        assert second.status_code == 200 and second.json()["total"] == 102 and len(second.json()["items"]) == 100
+        assert second.status_code == 200 and second.json()["total"] == 100 and len(second.json()["items"]) == 100
         assert (first_count, second_count) == (4, 4)
     finally:
         event.remove(engine, "before_cursor_execute", count_sql)

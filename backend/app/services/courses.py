@@ -17,9 +17,11 @@ def require_course(db: Session, course_id: int) -> None:
 
 
 def list_courses(db: Session, limit: int, offset: int) -> tuple[list[Course], int]:
-    total = db.scalar(select(func.count(Course.id))) or 0
+    # The original local smoke course carries both markers. Never hide a real course by code alone.
+    visible = Course.term.is_distinct_from("Verification only") | ~Course.name.startswith("TEST FIXTURE")
+    total = db.scalar(select(func.count(Course.id)).where(visible)) or 0
     rows = db.scalars(
-        select(Course).order_by(Course.created_at.desc(), Course.id.desc()).limit(limit).offset(offset)
+        select(Course).where(visible).order_by(Course.created_at.desc(), Course.id.desc()).limit(limit).offset(offset)
     ).all()
     return list(rows), total
 

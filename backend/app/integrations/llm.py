@@ -1,10 +1,11 @@
 """Text inference through the vendors' official noninteractive CLIs.
 
 The installed desktop CLIs are cloud launchers unless explicitly configured otherwise.
-No model call occurs while CLOUD_LLM_ENABLED is false. Audio never enters this module.
+Reference searches have their own opt-in. Audio never enters this module.
 """
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -38,9 +39,21 @@ class ProviderError(Exception):
     pass
 
 
-def _official_cli_json(prompt: str, schema: dict, provider: Provider, timeout_seconds: int) -> str:
+def official_cli_json(prompt: str, schema: dict, provider: Provider, timeout_seconds: int,
+                      model: str = "") -> str:
     if not settings.cloud_llm_enabled:
         raise ProviderError("Cloud text inference is disabled in local configuration")
+    return _run_cli_json(prompt, schema, provider, timeout_seconds, model)
+
+
+def codex_reference_json(prompt: str, schema: dict) -> str:
+    if not settings.reference_search_enabled:
+        raise ProviderError("Codex reference search is disabled")
+    return _run_cli_json(prompt, schema, "codex_cli", 150, chatgpt_only=True)
+
+
+def _run_cli_json(prompt: str, schema: dict, provider: Provider, timeout_seconds: int,
+                  model: str = "", *, chatgpt_only: bool = False) -> str:
     executable = shutil.which("codex" if provider == "codex_cli" else "claude")
     if not executable:
         raise ProviderError(f"{provider} official CLI is unavailable")
@@ -55,9 +68,23 @@ def _official_cli_json(prompt: str, schema: dict, provider: Provider, timeout_se
                        "--output-schema", str(schema_path), "--output-last-message", str(output_path), "-"]
         else:
             command = [executable, "-p", "--tools", "", "--strict-mcp-config", "--output-format", "json"]
+        if model:
+            command[2:2] = ["--model", model]
+        env = None
         try:
+            if chatgpt_only:
+                env = os.environ.copy()
+                for key in ("OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL", "CANVAS_TOKEN",
+                            "DATABASE_URL", "TEST_DATABASE_URL", "CYP_DB_PASSWORD"):
+                    env.pop(key, None)
+                login = subprocess.run(
+                    [executable, "login", "status"], capture_output=True, text=True, encoding="utf-8",
+                    cwd=root, env=env, timeout=10, check=False,
+                )
+                if login.returncode or "logged in using chatgpt" not in (login.stdout + login.stderr).lower():
+                    raise ProviderError("Sign in to Codex CLI with ChatGPT to search references.")
             result = subprocess.run(command, input=prompt, text=True, encoding="utf-8",
-                                    capture_output=True, cwd=root, timeout=timeout_seconds, check=False)
+                                    capture_output=True, cwd=root, env=env, timeout=timeout_seconds, check=False)
         except subprocess.TimeoutExpired as error:
             raise ProviderError(f"{provider} timed out") from error
         except OSError as error:
@@ -84,7 +111,7 @@ def suggest_concepts(source_text: str, provider: Provider, timeout_seconds: int 
     )
     try:
         return ConceptSuggestions.model_validate_json(
-            _official_cli_json(prompt, ConceptSuggestions.model_json_schema(), provider, timeout_seconds))
+            official_cli_json(prompt, ConceptSuggestions.model_json_schema(), provider, timeout_seconds))
     except (ValueError, ValidationError) as error:
         raise ProviderError(f"{provider} returned invalid concept suggestions") from error
 
@@ -106,7 +133,7 @@ def answer_discussion(question: str, context: str, provider: Provider,
     )
     try:
         answer = ClassroomAnswer.model_validate_json(
-            _official_cli_json(prompt, ClassroomAnswer.model_json_schema(), provider, timeout_seconds))
+            official_cli_json(prompt, ClassroomAnswer.model_json_schema(), provider, timeout_seconds))
     except (ValueError, ValidationError) as error:
         raise ProviderError(f"{provider} returned invalid classroom answer") from error
     if answer.evidence_status != evidence_status:

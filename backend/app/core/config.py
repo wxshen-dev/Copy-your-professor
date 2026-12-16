@@ -12,10 +12,17 @@ class Settings(BaseSettings):
     canvas_base_url: str | None = None
     canvas_token: str | None = None
     cloud_llm_enabled: bool = False
+    codex_references_enabled: bool | None = None
     local_asr_model: str = "tiny.en"
     speaker_model_path: Path = ROOT / "data/models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
 
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
+
+    @property
+    def reference_search_enabled(self) -> bool:
+        if self.codex_references_enabled is None:
+            return self.cloud_llm_enabled
+        return self.codex_references_enabled
 
 
 settings = Settings()

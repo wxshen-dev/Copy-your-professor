@@ -12,7 +12,7 @@ from app.persistence.models import Course
 
 
 def clear_test_data(connection) -> None:
-    for table in ("discussion_question", "transcript_segment", "lecture_session", "relation_evidence", "candidate_change", "professor_signal", "evidence_record", "route_step", "reasoning_route", "knowledge_relation", "module_item", "course_module", "canvas_resource", "sync_run", "assessment_event", "canvas_link", "study_task", "practice_attempt", "knowledge_point", "concept_group", "source_passage", "processing_run", "material", "course"):
+    for table in ("study_plan_item", "study_plan", "exam_topic_revision", "exam_topic", "mock_exam_run", "assignment_draft_version", "assignment_source", "assignment_requirement", "discussion_question", "transcript_segment", "lecture_session", "relation_evidence", "candidate_change", "professor_signal", "evidence_record", "practice_attempt", "practice_question", "route_step", "reasoning_route", "knowledge_relation", "module_item", "course_module", "canvas_resource", "sync_run", "assessment_event", "canvas_link", "study_task", "knowledge_point", "concept_group", "source_passage", "processing_run", "material", "course"):
         connection.execute(text(f"DELETE FROM {table}"))
 
 
@@ -63,6 +63,16 @@ def test_settings_persist_and_provider_is_honest(client: TestClient) -> None:
     provider = client.post("/settings/providers/test", json={"provider": "codex_cli"})
     assert provider.status_code == 200
     assert provider.json()["inference_verified"] is False
+
+
+def test_course_picker_hides_only_marked_fixtures_before_pagination(client: TestClient) -> None:
+    for name, term in [("TEST FIXTURE design", None), ("Studio", "Verification only"),
+                       ("TEST FIXTURE — smoke", "Verification only")]:
+        created = client.post("/courses", json={"name": name, "term": term}).json()
+    assert client.get(f"/courses/{created['id']}").status_code == 200
+    pages = [client.get(f"/courses?limit=1&offset={n}").json() for n in range(2)]
+    assert [p["total"] for p in pages] == [2, 2]
+    assert [p["items"][0]["name"] for p in pages] == ["Studio", "TEST FIXTURE design"]
 
 
 def test_course_list_has_fixed_query_count(client: TestClient, database: tuple[object, sessionmaker]) -> None:

@@ -3,15 +3,23 @@
 from collections.abc import Generator
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.integrations.canvas_client import CanvasClient, CanvasError
 from app.core.config import settings
 from app.persistence.database import get_db
-from app.services import canvas_access, canvas_import, canvas_catalog
+from app.services import canvas_images, canvas_access, canvas_attachments, canvas_import, canvas_catalog
+from app.contracts.schemas import CanvasFile
 
 
 router = APIRouter(prefix="/canvas", tags=["canvas"])
+
+
+@router.get("/courses/{course_id}/images/{file_id}")
+def inline_image(course_id: int, file_id: int) -> FileResponse:
+    path, mime = canvas_images.local_image(course_id, file_id)
+    return FileResponse(path, media_type=mime, headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/status")
@@ -70,6 +78,24 @@ def import_course(external_id: int, canvas: CanvasClient = Depends(get_canvas), 
         raise canvas_error(exc) from exc
 
 
+@router.post("/courses/{course_id}/materials/{material_id}/pdfs/{file_id}")
+def save_pdf(course_id: int, material_id: int, file_id: int,
+             canvas: CanvasClient = Depends(get_canvas), db: Session = Depends(get_db)) -> CanvasFile:
+    try:
+        return canvas_attachments.save_pdf(db, canvas, course_id, material_id, file_id)
+    except CanvasError as exc:
+        raise canvas_error(exc) from exc
+
+
+@router.post("/courses/{course_id}/submissions/refresh")
+def refresh_submissions(course_id: int, canvas: CanvasClient = Depends(get_canvas),
+                        db: Session = Depends(get_db)) -> dict[str, int]:
+    try:
+        return canvas_import.refresh_submissions(course_id, canvas, db)
+    except CanvasError as exc:
+        raise canvas_error(exc) from exc
+
+
 @router.post("/courses/{course_id}/sync")
 def sync_course(course_id: int, canvas: CanvasClient = Depends(get_canvas), db: Session = Depends(get_db)) -> dict[str, object]:
     try:
@@ -95,9 +121,10 @@ def retry_sync(course_id: int, run_id: int, canvas: CanvasClient = Depends(get_c
 
 
 @router.get("/courses/{course_id}/resources")
-def list_resources(course_id: int, limit: int = 50, offset: int = 0, db: Session = Depends(get_db)) -> dict[str, object]:
+def list_resources(course_id: int, limit: int = 50, offset: int = 0, metadata_only: bool = False,
+                   db: Session = Depends(get_db)) -> dict[str, object]:
     try:
-        return canvas_catalog.list_resources(course_id, limit, offset, db)
+        return canvas_catalog.list_resources(course_id, limit, offset, db, metadata_only=metadata_only)
     except CanvasError as exc:
         raise canvas_error(exc) from exc
 

@@ -90,6 +90,16 @@ class CanvasClient:
     def courses(self) -> list[dict]:
         return list(self.pages("/api/v1/courses", enrollment_type="student", per_page=100))
 
+    def assignments(self, course_id: int) -> list[dict]:
+        items = list(self.pages(f"/api/v1/courses/{course_id}/assignments",
+                                **{"per_page": 100, "include[]": ["submission"]}))
+        # Drop student work and grades at the integration boundary.
+        for item in items:
+            submission = item.get("submission") or {}
+            item["submission"] = {key: submission.get(key) for key in
+                                  ("submitted_at", "workflow_state", "missing", "late", "excused")}
+        return items
+
     def preview_modules(self, course_id: int) -> list[dict]:
         modules = list(self.pages(f"/api/v1/courses/{course_id}/modules", **{"include[]": ["items", "content_details"], "per_page": 100}))
         result: list[dict] = []

@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from app.contracts.exam import TodayPlanItemRead
 
 
 class CourseCreate(BaseModel):
@@ -57,12 +58,14 @@ class MaterialRead(BaseModel):
     course_id: int
     title: str
     original_name: str | None
-    source_kind: Literal["manual_text", "uploaded_text", "pdf", "canvas_html"]
-    status: Literal["ready", "needs_ocr", "failed"]
+    source_kind: Literal["manual_text", "uploaded_text", "pdf", "canvas_html", "lecture_transcript", "attachment"]
+    status: Literal["ready", "needs_ocr", "failed", "saved"]
     is_current: bool
     byte_size: int
     processing_error: str | None
     origin: Literal["manual", "canvas"] = "manual"
+    canvas_url: str | None = None
+    canvas_modules: list[str] = Field(default_factory=list)
     created_at: datetime
 
 
@@ -79,18 +82,39 @@ class MaterialDetail(MaterialRead):
     passage_count: int
 
 
+class CanvasImage(BaseModel):
+    file_id: int
+    alt: str
+    available: bool
+    unavailable_in_canvas: bool = False
+
+
+class CanvasFile(BaseModel):
+    extension: str = "pdf"
+    file_id: int
+    name: str
+    material_id: int | None = None
+
+
 class PassageRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     material_id: int
-    locator_kind: Literal["paragraph", "pdf_page", "html_block"]
+    locator_kind: Literal["paragraph", "pdf_page", "html_block", "transcript_time"]
     locator_index: int
     text: str
+    files: list[CanvasFile] = Field(default_factory=list)
+    unavailable_after: list[int] = Field(default_factory=list)
+    images: list[CanvasImage] = Field(default_factory=list)
+    pdfs: list[CanvasFile] = Field(default_factory=list)
 
 
 class PassagePage(BaseModel):
     items: list[PassageRead]
+    unavailable_links: list[str] = Field(default_factory=list)
+    images: list[CanvasImage] = Field(default_factory=list)
+    attachments: list[CanvasFile] = Field(default_factory=list)
     total: int
     limit: int
     offset: int
@@ -135,6 +159,8 @@ class KnowledgeUpdate(BaseModel):
 class KnowledgeRead(BaseModel):
     id: int
     course_id: int
+    provenance: str
+    evidence_level: str
     title: str
     summary: str
     what_text: str | None
@@ -196,8 +222,37 @@ class TaskRead(BaseModel):
     created_at: datetime
 
 
+class TodayExamRead(BaseModel):
+    id: int
+    title: str
+    due_at: datetime | None
+    rules_source: str | None
+
+
+class TodaySignalRead(BaseModel):
+    id: int
+    title: str
+    rationale: str
+    evidence_level: Literal["E0", "E1", "E2", "E3"]
+    verification: str
+
+
+class TodayLectureRead(BaseModel):
+    id: int
+    status: Literal["running", "paused", "ended"]
+    mode: str
+    origin: str
+    started_at: datetime
+    duration_ms: int | None
+
+
 class TodayRead(BaseModel):
     items: list[TaskRead]
     completed_recently: list[TaskRead]
     total: int
+    planned_items: list[TodayPlanItemRead]
+    planned_total: int
+    focus_exam: TodayExamRead | None
+    signals: list[TodaySignalRead]
+    classroom: TodayLectureRead | None
 

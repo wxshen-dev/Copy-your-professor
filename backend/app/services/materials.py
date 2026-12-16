@@ -11,7 +11,7 @@ import re
 from typing import Literal
 from uuid import uuid4
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -20,6 +20,7 @@ from app.core.config import ROOT
 from app.persistence.models import Material, ProcessingRun, SourcePassage
 from app.contracts.schemas import MaterialRead
 from app.services.courses import require_course
+from app.services.file_formats import validate_original
 
 
 DATA_ROOT = ROOT / "data" / "materials"
@@ -41,29 +42,53 @@ def paragraph_passages(raw: bytes) -> list[tuple[str, int, str]]:
 
 def pdf_passages(raw: bytes) -> list[tuple[str, int, str]]:
     reader = PdfReader(BytesIO(raw))
+    # PDF glyph maps can produce NUL. PostgreSQL text cannot store that code point.
+    # Preserve the original file, and keep page numbers even when a page becomes empty.
     return [
         ("pdf_page", number, content)
         for number, page in enumerate(reader.pages, 1)
-        if (content := (page.extract_text() or "").strip())
+        if (content := (page.extract_text() or "").replace("\x00", " ").strip())
     ]
 
 
-def html_passages(raw: bytes) -> list[tuple[str, int, str]]:
+def html_document(raw: bytes) -> tuple[BeautifulSoup, list[Tag]]:
     soup = BeautifulSoup(raw.decode("utf-8-sig"), "html.parser")
     for tag in soup(["script", "style"]):
         tag.decompose()
-    blocks = [tag.get_text(" ", strip=True) for tag in soup.find_all(["h1", "h2", "h3", "p", "li"])]
-    blocks = [block for block in blocks if block]
-    if not blocks and (plain := soup.get_text(" ", strip=True)):
-        blocks = [plain]
-    return [("html_block", number, block) for number, block in enumerate(blocks, 1)]
+    names = ("h1", "h2", "h3", "p", "li")
+    # A list item containing paragraphs is a container. Keep inline text before,
+    # between and after those paragraphs, without collecting the children twice.
+    for item in soup.find_all("li"):
+        if not item.find(names):
+            continue
+        item.name = "div"
+        inline = None
+        for child in list(item.contents):
+            if isinstance(child, Tag) and (child.name in names or child.find(names)):
+                inline = None
+                continue
+            if inline is None:
+                inline = soup.new_tag("p")
+                child.insert_before(inline)
+            inline.append(child.extract())
+    blocks = [tag for tag in soup.find_all(names) if tag.get_text(" ", strip=True)]
+    return soup, blocks or ([soup] if soup.get_text(" ", strip=True) else [])
+
+
+def html_blocks(raw: bytes) -> list[Tag]:
+    return html_document(raw)[1]
+
+
+def html_passages(raw: bytes) -> list[tuple[str, int, str]]:
+    return [("html_block", n, block.get_text(" ", strip=True))
+            for n, block in enumerate(html_blocks(raw), 1)]
 
 
 @dataclass
 class PreparedMaterial:
     title: str
     original_name: str | None
-    kind: Literal["manual_text", "uploaded_text", "pdf", "canvas_html"]
+    kind: Literal["manual_text", "uploaded_text", "pdf", "canvas_html", "attachment"]
     relative: Path
     status: str
     error: str | None
@@ -72,14 +97,20 @@ class PreparedMaterial:
     byte_size: int
 
 
-def prepare_material(course_id: int, title: str, raw: bytes, kind: Literal["manual_text", "uploaded_text", "pdf", "canvas_html"], original_name: str | None) -> PreparedMaterial:
+def prepare_material(course_id: int, title: str, raw: bytes, kind: Literal["manual_text", "uploaded_text", "pdf", "canvas_html", "attachment"], original_name: str | None) -> PreparedMaterial:
     if not raw or len(raw) > MAX_BYTES:
         raise UseCaseError("too_large", "File must contain data and be at most 20 MB")
     suffix = ".pdf" if kind == "pdf" else ".html" if kind == "canvas_html" else ".txt"
+    if kind == "attachment":
+        validate_original(original_name or "", raw)
+        suffix = Path(original_name or "").suffix.lower()
     relative = Path(str(course_id)) / f"{uuid4().hex}{suffix}"
     destination = DATA_ROOT / relative
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(raw)
+    if kind == "attachment":
+        return PreparedMaterial(title.strip(), original_name, kind, relative, "saved", None, [],
+                                sha256(raw).hexdigest(), len(raw))
     status = "ready"
     error = None
     passages: list[tuple[str, int, str]] = []
@@ -133,7 +164,7 @@ def store_material(
     course_id: int,
     title: str,
     raw: bytes,
-    kind: Literal["manual_text", "uploaded_text", "pdf", "canvas_html"],
+    kind: Literal["manual_text", "uploaded_text", "pdf", "canvas_html", "attachment"],
     original_name: str | None,
 ) -> MaterialRead:
     require_course(db, course_id)

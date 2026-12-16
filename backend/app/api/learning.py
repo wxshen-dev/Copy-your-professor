@@ -12,11 +12,17 @@ from app.contracts.schemas import (
     KnowledgeRead, KnowledgeUpdate, MaterialDetail, MaterialPage, MaterialRead,
     MaterialTextCreate, PassagePage, PassageRead, TodayRead,
 )
-from app.services import learning_materials, learning_concepts, learning_practice
+from app.contracts.library import LibraryPage, LibraryQuery
+from app.services import learning_materials, learning_concepts, learning_practice, library
 from app.services.materials import MAX_BYTES
 
 
 router = APIRouter()
+
+
+@router.get("/courses/{course_id}/library")
+def browse_library(course_id: int, query: LibraryQuery = Query(), db: Session = Depends(get_db)) -> LibraryPage:
+    return library.browse_library(db, course_id, query)
 
 
 @router.post("/courses/{course_id}/materials/text", response_model=MaterialRead, status_code=201)
@@ -33,7 +39,7 @@ def upload_material(course_id: int, file: UploadFile = File(...), db: Session = 
 def list_materials(
     course_id: int,
     search: str | None = Query(None, max_length=200),
-    status: Literal["ready", "needs_ocr", "failed"] | None = None,
+    status: Literal["ready", "needs_ocr", "failed", "saved"] | None = None,
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -48,8 +54,9 @@ def get_material(course_id: int, material_id: int, db: Session = Depends(get_db)
 
 @router.get("/courses/{course_id}/materials/{material_id}/original")
 def get_original(course_id: int, material_id: int, db: Session = Depends(get_db)) -> FileResponse:
-    source, media_type, disposition = learning_materials.get_original(course_id, material_id, db)
-    return FileResponse(source, media_type=media_type, content_disposition_type=disposition)
+    source, media_type, disposition, filename = learning_materials.get_original(course_id, material_id, db)
+    return FileResponse(source, media_type=media_type, filename=filename, content_disposition_type=disposition,
+                        headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/courses/{course_id}/materials/{material_id}/passages", response_model=PassagePage)
@@ -58,9 +65,10 @@ def list_passages(
     material_id: int,
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    anchor_id: int | None = Query(None, ge=1),
     db: Session = Depends(get_db),
 ) -> PassagePage:
-    return learning_materials.list_passages(course_id, material_id, limit, offset, db)
+    return learning_materials.list_passages(course_id, material_id, limit, offset, db, anchor_id)
 
 
 @router.get("/courses/{course_id}/passages/{passage_id}", response_model=PassageRead)
@@ -110,5 +118,5 @@ def list_attempts(
 
 
 @router.get("/today", response_model=TodayRead)
-def today(limit: int = Query(50, ge=1, le=100), db: Session = Depends(get_db)) -> TodayRead:
-    return learning_practice.today(limit, db)
+def today(course_id: int | None = Query(None, ge=1), limit: int = Query(50, ge=1, le=100), db: Session = Depends(get_db)) -> TodayRead:
+    return learning_practice.today(course_id, limit, db)
