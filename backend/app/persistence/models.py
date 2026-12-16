@@ -1,8 +1,8 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 from app.persistence.database import Base
 
@@ -36,8 +36,8 @@ class LocalSetting(Base):
 class Material(Base):
     __tablename__ = "material"
     __table_args__ = (
-        CheckConstraint("status IN ('ready', 'needs_ocr', 'failed')", name="material_status_valid"),
-        CheckConstraint("source_kind IN ('manual_text', 'uploaded_text', 'pdf', 'canvas_html', 'lecture_transcript')", name="material_source_kind_valid"),
+        CheckConstraint("status IN ('ready', 'needs_ocr', 'failed', 'saved')", name="material_status_valid"),
+        CheckConstraint("source_kind IN ('manual_text', 'uploaded_text', 'pdf', 'canvas_html', 'lecture_transcript', 'attachment')", name="material_source_kind_valid"),
         Index("ix_material_course_created", "course_id", "created_at", "id"),
         Index("ix_material_course_status", "course_id", "status"),
         Index("uq_material_storage_path", "storage_path", unique=True),
@@ -67,6 +67,14 @@ class ProcessingRun(Base):
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ReferencePack(Base):
+    """One bounded, replaceable retrieval result for this exact assignment material."""
+    __tablename__ = "reference_pack"
+
+    material_id: Mapped[int] = mapped_column(ForeignKey("material.id", ondelete="CASCADE"), primary_key=True)
+    result: Mapped[dict] = mapped_column(JSONB, nullable=False)
 
 
 class SourcePassage(Base):
@@ -251,6 +259,7 @@ class PracticeAttempt(Base):
         CheckConstraint("self_rating IN ('unsure', 'partial', 'confident')", name="attempt_self_rating_valid"),
         CheckConstraint("char_length(trim(answer_text)) > 0", name="attempt_answer_nonempty"),
         Index("ix_attempt_course_concept_created", "course_id", "concept_id", "created_at", "id"),
+        Index("ix_practice_attempt_question_created", "question_id", "created_at", "id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -258,6 +267,30 @@ class PracticeAttempt(Base):
     concept_id: Mapped[int] = mapped_column(ForeignKey("knowledge_point.id"), nullable=False)
     answer_text: Mapped[str] = mapped_column(Text, nullable=False)
     self_rating: Mapped[str] = mapped_column(String(16), nullable=False)
+    question_id: Mapped[int | None] = mapped_column(ForeignKey("practice_question.id"))
+    rubric_snapshot: Mapped[list[dict] | None] = mapped_column(JSONB)
+    checked_steps: Mapped[list[int] | None] = mapped_column(JSONB)
+    mistake_note: Mapped[str | None] = mapped_column(Text)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PracticeQuestion(Base):
+    __tablename__ = "practice_question"
+    __table_args__ = (
+        UniqueConstraint("course_id", "route_id", name="uq_question_course_route"),
+        CheckConstraint("question_type IN ('recall','comparison','case','route')", name="practice_question_type_valid"),
+        Index("ix_practice_question_course_created", "course_id", "created_at", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("course.id"), nullable=False)
+    route_id: Mapped[int | None] = mapped_column(ForeignKey("reasoning_route.id"))
+    question_type: Mapped[str] = mapped_column(String(16), nullable=False, server_default="route")
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    rubric: Mapped[list[dict]] = mapped_column(JSONB, nullable=False)
+    provenance: Mapped[str] = mapped_column(String(24), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -309,6 +342,8 @@ class CanvasResource(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     course_id: Mapped[int] = mapped_column(ForeignKey("course.id"), nullable=False)
+    file_version: Mapped[str | None] = mapped_column(Text)
+    file_ids: Mapped[list[int] | None] = mapped_column(ARRAY(BigInteger))
     resource_type: Mapped[str] = mapped_column(String(32), nullable=False)
     external_id: Mapped[str] = mapped_column(String(240), nullable=False)
     title: Mapped[str] = mapped_column(String(240), nullable=False)
@@ -357,17 +392,164 @@ class SyncRun(Base):
 class AssessmentEvent(Base):
     __tablename__ = "assessment_event"
     __table_args__ = (
-        UniqueConstraint("course_id", "external_id", name="uq_assessment_course_external"),
+        UniqueConstraint("course_id", "origin", "external_id", name="uq_assessment_course_origin_external"),
+        CheckConstraint("kind IN ('exam','assignment')", name="assessment_kind_valid"),
+        CheckConstraint("origin IN ('manual','canvas_assignment','canvas_quiz')", name="assessment_origin_valid"),
+        CheckConstraint("ai_policy IN ('unknown','allowed','limited','prohibited')", name="assessment_ai_policy_valid"),
         Index("ix_assessment_course_due", "course_id", "due_at", "id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     course_id: Mapped[int] = mapped_column(ForeignKey("course.id"), nullable=False)
-    external_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    external_id: Mapped[int | None] = mapped_column(BigInteger)
+    origin: Mapped[str] = mapped_column(String(24), nullable=False, server_default="manual")
     title: Mapped[str] = mapped_column(String(240), nullable=False)
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     html_url: Mapped[str | None] = mapped_column(Text)
     points_possible: Mapped[float | None] = mapped_column()
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, server_default="assignment")
+    format_note: Mapped[str | None] = mapped_column(Text)
+    allowed_aids: Mapped[str | None] = mapped_column(Text)
+    scope_note: Mapped[str | None] = mapped_column(Text)
+    rules_source: Mapped[str | None] = mapped_column(Text)
+    prompt_text: Mapped[str | None] = mapped_column(Text)
+    rubric_text: Mapped[str | None] = mapped_column(Text)
+    activity_kind: Mapped[str | None] = mapped_column(String(24))
+    submission_rule: Mapped[str | None] = mapped_column(String(24))
+    grading_type: Mapped[str | None] = mapped_column(String(32))
+    grade_recorded: Mapped[bool | None] = mapped_column(Boolean)
+    grading_note: Mapped[str | None] = mapped_column(String(24))
+    instruction_excerpt: Mapped[str | None] = mapped_column(String(240))
+    related_canvas_id: Mapped[int | None] = mapped_column(BigInteger)
+    submission_types: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    submission_state: Mapped[str | None] = mapped_column(String(24))
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    submission_late: Mapped[bool | None] = mapped_column(Boolean)
+    submission_locked: Mapped[bool | None] = mapped_column(Boolean)
+    canvas_rubric: Mapped[list[dict] | None] = mapped_column(JSONB)
+    ai_policy: Mapped[str] = mapped_column(String(16), nullable=False, server_default="unknown")
+    ai_policy_note: Mapped[str | None] = mapped_column(Text)
+
+
+class AssignmentRequirement(Base):
+    __tablename__ = "assignment_requirement"
+    __table_args__ = (UniqueConstraint("assignment_id", "position", name="uq_assignment_requirement_position"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    assignment_id: Mapped[int] = mapped_column(ForeignKey("assessment_event.id"), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class AssignmentSource(Base):
+    __tablename__ = "assignment_source"
+    __table_args__ = (Index("ix_assignment_source_passage", "passage_id"),)
+    assignment_id: Mapped[int] = mapped_column(ForeignKey("assessment_event.id"), primary_key=True)
+    passage_id: Mapped[int] = mapped_column(ForeignKey("source_passage.id"), primary_key=True)
+
+
+class AssignmentDraftVersion(Base):
+    __tablename__ = "assignment_draft_version"
+    __table_args__ = (
+        UniqueConstraint("assignment_id", "version", name="uq_assignment_draft_version"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    assignment_id: Mapped[int] = mapped_column(ForeignKey("assessment_event.id"), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    origin: Mapped[str] = mapped_column(String(16), nullable=False, server_default="student")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class MockExamRun(Base):
+    __tablename__ = "mock_exam_run"
+    __table_args__ = (
+        CheckConstraint("status IN ('in_progress','submitted')", name="mock_exam_status_valid"),
+        Index("ix_mock_exam_assessment_created", "assessment_id", "created_at", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("course.id"), nullable=False)
+    assessment_id: Mapped[int] = mapped_column(ForeignKey("assessment_event.id"), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="in_progress")
+    rules_note: Mapped[str] = mapped_column(Text, nullable=False)
+    questions: Mapped[list[dict]] = mapped_column(JSONB, nullable=False)
+    answers: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default="{}")
+    question_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    answered_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ExamTopic(Base):
+    __tablename__ = "exam_topic"
+    __table_args__ = (
+        UniqueConstraint("assessment_id", "concept_id", name="uq_exam_topic_assessment_concept"),
+        CheckConstraint("scope IN ('unknown','in','out')", name="exam_topic_scope_valid"),
+        CheckConstraint("importance IN ('unknown','low','medium','high')", name="exam_topic_importance_valid"),
+        Index("ix_exam_topic_assessment_scope", "assessment_id", "scope", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    assessment_id: Mapped[int] = mapped_column(ForeignKey("assessment_event.id"), nullable=False)
+    concept_id: Mapped[int] = mapped_column(ForeignKey("knowledge_point.id"), nullable=False)
+    scope: Mapped[str] = mapped_column(String(12), nullable=False, server_default="unknown")
+    importance: Mapped[str] = mapped_column(String(12), nullable=False, server_default="unknown")
+    rationale: Mapped[str | None] = mapped_column(Text)
+    source_passage_id: Mapped[int | None] = mapped_column(ForeignKey("source_passage.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ExamTopicRevision(Base):
+    __tablename__ = "exam_topic_revision"
+    __table_args__ = (Index("ix_exam_topic_revision_topic_created", "topic_id", "created_at", "id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    topic_id: Mapped[int] = mapped_column(ForeignKey("exam_topic.id"), nullable=False)
+    old_scope: Mapped[str] = mapped_column(String(12), nullable=False)
+    new_scope: Mapped[str] = mapped_column(String(12), nullable=False)
+    old_importance: Mapped[str] = mapped_column(String(12), nullable=False)
+    new_importance: Mapped[str] = mapped_column(String(12), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    source_passage_id: Mapped[int | None] = mapped_column(ForeignKey("source_passage.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class StudyPlan(Base):
+    __tablename__ = "study_plan"
+    __table_args__ = (
+        CheckConstraint("budget_minutes BETWEEN 15 AND 1440", name="study_plan_budget_valid"),
+        Index("uq_study_plan_active_assessment", "assessment_id", unique=True, postgresql_where=text("active")),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    assessment_id: Mapped[int] = mapped_column(ForeignKey("assessment_event.id"), nullable=False)
+    budget_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class StudyPlanItem(Base):
+    __tablename__ = "study_plan_item"
+    __table_args__ = (
+        CheckConstraint("task_kind IN ('confirm_scope','diagnostic','review')", name="study_plan_item_kind_valid"),
+        CheckConstraint("status IN ('pending','completed','skipped')", name="study_plan_item_status_valid"),
+        CheckConstraint("estimated_minutes BETWEEN 1 AND 1440", name="study_plan_item_minutes_valid"),
+        UniqueConstraint("plan_id", "position", name="uq_study_plan_item_position"),
+        Index("ix_study_plan_item_plan_status", "plan_id", "status", "position"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("study_plan.id"), nullable=False)
+    concept_id: Mapped[int] = mapped_column(ForeignKey("knowledge_point.id"), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    task_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    estimated_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, server_default="pending")
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LectureSession(Base):
