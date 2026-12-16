@@ -6,17 +6,21 @@ export function PageHeading({
   subtitle,
   action,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
-  subtitle: string;
+  subtitle?: ReactNode;
   action?: ReactNode;
 }) {
   return (
     <div className="page-heading">
       <div>
-        <div className="eyebrow">{eyebrow}</div>
+        {eyebrow && (
+          <div className="eyebrow" title={eyebrow}>
+            {eyebrow}
+          </div>
+        )}
         <h1>{title}</h1>
-        <p>{subtitle}</p>
+        {typeof subtitle === "string" ? <p>{subtitle}</p> : subtitle}
       </div>
       {action}
     </div>

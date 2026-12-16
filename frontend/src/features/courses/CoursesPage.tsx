@@ -1,5 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowRight } from "lucide-react";
+import { Link } from "react-router";
 import { api, type Course } from "../../shared/api";
+import { dismiss } from "../../shared/ui/dismiss";
 import { PageHeading } from "../../shared/ui/PageHeading";
 
 export function Courses({
@@ -19,6 +22,7 @@ export function Courses({
   onCreated: (id: number) => Promise<void>;
   onLoadMore: () => Promise<void>;
 }) {
+  const backdrop = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -29,7 +33,8 @@ export function Courses({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape")
+        dismiss(backdrop.current, () => setOpen(false));
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -60,9 +65,7 @@ export function Courses({
   return (
     <>
       <PageHeading
-        eyebrow="WORKSPACE"
         title="Courses"
-        subtitle="One workspace for each course."
         action={
           <button className="primary" onClick={() => setOpen(true)}>
             Add manual course
@@ -77,42 +80,33 @@ export function Courses({
             <button
               className={`course-card panel ${selected === course.id ? "selected" : ""}`}
               key={course.id}
+              aria-current={selected === course.id ? "true" : undefined}
+              title={[course.code, course.name, course.term, course.instructor]
+                .filter(Boolean)
+                .join(" · ")}
               onClick={() => onSelected(course.id)}
             >
-              <div className="course-card-top">
-                <span className="course-code">{course.code || "COURSE"}</span>
-                <span>
-                  <strong>{course.name}</strong>
+              <span className="course-card-info">
+                {course.code && (
+                  <span className="course-code">{course.code}</span>
+                )}
+                <strong>{course.name}</strong>
+                {(course.term || course.instructor) && (
                   <small>
-                    {course.term || "Term not set"}
-                    {course.instructor ? ` · ${course.instructor}` : ""}
+                    {[course.term, course.instructor]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </small>
-                </span>
-              </div>
-              <div className="course-card-body">
-                <span>Course workspace</span>
-                <small>
-                  {course.instructor
-                    ? `Instructor: ${course.instructor}`
-                    : "Add sources to begin studying"}
-                </small>
-              </div>
-              <div className="course-card-bottom">
-                <span>Open workspace</span>
-                <span aria-hidden="true">→</span>
-              </div>
+                )}
+              </span>
+              <ArrowRight size={17} aria-hidden />
             </button>
           ))}
         </div>
       ) : (
         <div className="panel empty-courses">
           <h2>No courses yet</h2>
-          <p>
-            Create a course to organize your own materials and learning record.
-          </p>
-          <button className="primary" onClick={() => setOpen(true)}>
-            Add manual course
-          </button>
+          <Link to="/settings">Connect Canvas to import courses</Link>
         </div>
       )}
       {total > courses.length && (
@@ -120,27 +114,13 @@ export function Courses({
           Load more courses ({courses.length} of {total})
         </button>
       )}
-      <section className="panel organization">
-        <h3>Course organization</h3>
-        <p>
-          Canvas courses preserve their original module structure. Manual
-          sources can be added alongside them, assigned to the same course, and
-          linked to knowledge points.
-        </p>
-        <small>A manually created course works without a Canvas account.</small>
-        <div>
-          <button onClick={() => setOpen(true)}>Add manual course</button>
-        </div>
-      </section>
-      <p className="page-footnote">
-        Copy Your Professor · Local single-user workspace · Sources and learning
-        history stay in PostgreSQL.
-      </p>
       {open && (
         <div
+          ref={backdrop}
           className="dialog-backdrop"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setOpen(false);
+            if (event.target === event.currentTarget)
+              dismiss(backdrop.current, () => setOpen(false));
           }}
         >
           <div
@@ -153,15 +133,14 @@ export function Courses({
               <h2 id="create-course-title">Add manual course</h2>
               <button
                 className="quiet"
-                onClick={() => setOpen(false)}
+                onClick={() => dismiss(backdrop.current, () => setOpen(false))}
                 aria-label="Close dialog"
               >
                 ×
               </button>
             </div>
             <p>
-              Create a course workspace. You can add materials and course
-              evidence in the next phase.
+              Create a course workspace, then add materials and course evidence.
             </p>
             <form onSubmit={(event) => void submit(event)}>
               <label>
@@ -207,7 +186,12 @@ export function Courses({
                 </div>
               )}
               <div className="dialog-actions">
-                <button type="button" onClick={() => setOpen(false)}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    dismiss(backdrop.current, () => setOpen(false))
+                  }
+                >
                   Cancel
                 </button>
                 <button className="primary" disabled={saving || !name.trim()}>

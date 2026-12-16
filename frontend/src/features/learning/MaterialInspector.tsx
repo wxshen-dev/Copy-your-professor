@@ -1,208 +1,485 @@
-import type { FormEvent } from "react";
-import type { CanvasResource, Material, Passage } from "../../shared/api";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  ExternalLink,
+  Tag,
+  Lock,
+  LockKeyhole,
+  FileText,
+  X,
+  ArrowLeft,
+  Sparkles,
+  File,
+} from "lucide-react";
+import {
+  api,
+  type LibrarySource,
+  type CanvasFile,
+  type CanvasImage,
+  type PassagePage,
+} from "../../shared/api";
+import { CanvasFileCard } from "./CanvasFileCard";
+import { LocalOriginal } from "./LocalOriginal";
+import { References } from "./References";
+import { dismiss } from "../../shared/ui/dismiss";
 import { Locator } from "./components";
+import { categoryIcons, formatOf, origins, statuses } from "./libraryLabels";
+import { FullName } from "../../shared/ui/FullName";
+import { SubmissionDetails } from "./SubmissionDetails";
 import { safeExternalUrl } from "./externalUrl";
 
 type Props = {
   courseId: number;
-  selectedMaterial: Material | null;
-  selectedResource: CanvasResource | null;
-  materialResource: CanvasResource | null;
-  passages: Passage[];
-  passageTotal: number;
-  passageId: number | null;
-  conceptTitle: string;
-  conceptSummary: string;
-  saving: boolean;
-  onPassageSelect: (id: number) => void;
-  onLoadMorePassages: () => Promise<void>;
-  onConceptTitleChange: (value: string) => void;
-  onConceptSummaryChange: (value: string) => void;
-  onCreateConcept: (event: FormEvent) => void;
+  source: LibrarySource;
+  visibleModule?: string;
+  anchor: number | null;
+  onClose: () => void;
+  onSaved: () => void;
+  onCategory: () => void;
+  compact: boolean;
 };
+
+function PreviewText({ text, ends }: { text: string; ends: number[] }) {
+  if (!ends.length) return <span>{text}</span>;
+  const chars = Array.from(text);
+  return (
+    <span>
+      {ends.map((end, i) => (
+        <Fragment key={end}>
+          {chars.slice(ends[i - 1] ?? 0, end).join("")}
+          <small className="canvas-link-missing">Unavailable in Canvas</small>
+        </Fragment>
+      ))}
+      {chars.slice(ends[ends.length - 1]).join("")}
+    </span>
+  );
+}
 
 export function MaterialInspector({
   courseId,
-  selectedMaterial,
-  selectedResource,
-  materialResource,
-  passages,
-  passageTotal,
-  passageId,
-  conceptTitle,
-  conceptSummary,
-  saving,
-  onPassageSelect,
-  onLoadMorePassages,
-  onConceptTitleChange,
-  onConceptSummaryChange,
-  onCreateConcept,
+  source,
+  visibleModule,
+  anchor,
+  compact,
+  onClose,
+  onSaved,
+  onCategory,
 }: Props) {
-  return (
-    <aside className="material-inspector">
-      <section className="panel">
-        <div className="eyebrow">MATERIAL DETAILS</div>
-        {selectedMaterial ? (
-          <>
-            <h3>{selectedMaterial.title}</h3>
-            <span className={`status-chip ${selectedMaterial.status}`}>
-              {selectedMaterial.status}
-            </span>
-            <hr />
-            <p>
-              <b>Source:</b>{" "}
-              {selectedMaterial.origin === "canvas" ? "Canvas" : "Manual"}
-            </p>
-            <p>
-              <b>Type:</b>{" "}
-              {selectedMaterial.source_kind === "pdf"
-                ? "PDF"
-                : selectedMaterial.source_kind === "canvas_html"
-                  ? "Canvas HTML"
-                  : "Text"}
-            </p>
-            {materialResource?.modules.length ? (
-              <p>
-                <b>Module:</b> {materialResource.modules.join(" · ")}
-              </p>
-            ) : null}
-            <p>
-              <b>Size:</b> {selectedMaterial.byte_size.toLocaleString()} bytes
-            </p>
-            {selectedMaterial.processing_error && (
-              <p className="form-error">{selectedMaterial.processing_error}</p>
-            )}
-            <hr />
-            <h3>Extraction preview</h3>
-            <p>
-              {passages.length
-                ? `${passageTotal} anchored passage${passageTotal === 1 ? "" : "s"}.`
-                : "No extractable text. A scanned PDF requires OCR before concepts can be anchored."}
-            </p>
-            <a
-              className="link-button"
-              href={`/api/courses/${courseId}/materials/${selectedMaterial.id}/original`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open original
-            </a>
-            {safeExternalUrl(materialResource?.html_url ?? null) && (
-              <a
-                className="link-button"
-                href={safeExternalUrl(materialResource?.html_url ?? null)!}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open in Canvas
-              </a>
-            )}
-          </>
-        ) : selectedResource ? (
-          <>
-            <h3>{selectedResource.title}</h3>
-            <span className={`status-chip ${selectedResource.status}`}>
-              {selectedResource.status === "needs_access"
-                ? "Needs access"
-                : selectedResource.status}
-            </span>
-            <hr />
-            <p>
-              <b>Source:</b> Canvas
-            </p>
-            <p>
-              <b>Type:</b> {selectedResource.resource_type}
-            </p>
-            <p>
-              <b>Module:</b>{" "}
-              {selectedResource.modules.join(" · ") || "No module"}
-            </p>
-            {selectedResource.error && (
-              <p className="form-error">{selectedResource.error}</p>
-            )}
-            <hr />
-            <p>
-              This source is not available for local reading. Use the original
-              Canvas link if you have access.
-            </p>
-            {safeExternalUrl(selectedResource.html_url) && (
-              <a
-                className="link-button"
-                href={safeExternalUrl(selectedResource.html_url)!}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open in Canvas
-              </a>
-            )}
-          </>
-        ) : (
-          <p>Select a source to inspect it.</p>
+  const [page, setPage] = useState<PassagePage | null>(null);
+  const passages = page?.items ?? [];
+  const total = page?.total ?? 0;
+  const offset = page?.offset ?? 0;
+  const [requestedOffset, setOffset] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [references, setReferences] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const url = safeExternalUrl(source.html_url);
+  const related = safeExternalUrl(source.related_url);
+  const relatedLink = related && related !== url && (
+    <a
+      className="link-button"
+      href={related}
+      target="_blank"
+      rel="noreferrer"
+      title={
+        source.related_locked
+          ? "Canvas has restricted access to this item"
+          : "Open related item in Canvas"
+      }
+    >
+      {source.related_locked && (
+        <LockKeyhole size={13} aria-label="Restricted" />
+      )}
+      {source.activity_kind === "quiz" ? "Quiz" : "Discussion"}
+      {!source.related_locked && <ExternalLink size={13} aria-hidden />}
+    </a>
+  );
+  const material = source.material_id;
+  const localOriginal =
+    !!material &&
+    (source.source_kind === "pdf" || source.source_kind === "attachment");
+  const readable = !localOriginal && !!material && source.status === "ready";
+  const canFind =
+    readable &&
+    source.resource_type === "assignments" &&
+    source.family !== "exams" &&
+    !source.locked &&
+    !source.submission_locked &&
+    !source.related_locked &&
+    (source.activity_kind === "assignment" || !source.activity_kind);
+  useLayoutEffect(() => {
+    if (!compact) return;
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, [compact]);
+  useEffect(() => {
+    if (!material || !readable) return;
+    let live = true;
+    setError("");
+    setLoading(true);
+    setPage(null);
+
+    api
+      .passages(
+        courseId,
+        material,
+        requestedOffset ?? 0,
+        requestedOffset === null ? anchor : null,
+      )
+      .then((result) => {
+        if (!live) return;
+        setPage(result);
+      })
+      .catch((e) => live && setError(e.message))
+      .finally(() => {
+        if (live) setLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [courseId, material, readable, requestedOffset, anchor, revision]);
+  useEffect(() => {
+    if (!anchor || !page?.items.some((p) => p.id === anchor)) return;
+    const el = panel.current?.querySelector<HTMLElement>(
+      ".passage-row.selected",
+    );
+    if (el) el.scrollIntoView({ block: "nearest" });
+  }, [anchor, page]);
+
+  const focused = readable && !!anchor && !compact;
+  const modules = [...new Set(source.modules)].filter(
+    (name) => focused || name !== visibleModule,
+  );
+  const context = [
+    ...new Set([
+      ...(!source.submission_state
+        ? [origins[source.origin], formatOf(source)]
+        : []),
+      ...modules,
+    ]),
+  ]
+    .filter((value) => value !== source.title)
+    .join(" \u00b7 ");
+  const closeSheet = () => dismiss(dialog.current, onClose);
+  function renderImage(image: CanvasImage, index: number) {
+    return image.available ? (
+      <img
+        className="canvas-inline-image"
+        key={index}
+        src={api.inlineImageUrl(courseId, image.file_id)}
+        alt={image.alt}
+        loading="lazy"
+      />
+    ) : (
+      <small className="canvas-image-missing" key={index}>
+        {image.alt || "Image"} ·{" "}
+        {image.unavailable_in_canvas
+          ? "Unavailable in Canvas"
+          : "No local copy"}
+      </small>
+    );
+  }
+  function renderFile(attachment: CanvasFile) {
+    if (!material) return null;
+    return (
+      <CanvasFileCard
+        key={attachment.file_id}
+        file={attachment}
+        courseId={courseId}
+        materialId={material}
+        onSaved={(saved) => {
+          const update = (file: CanvasFile) =>
+            file.file_id === saved.file_id
+              ? { ...file, material_id: saved.material_id }
+              : file;
+          setPage(
+            (current) =>
+              current && {
+                ...current,
+                attachments: current.attachments.map(update),
+                items: current.items.map((item) => ({
+                  ...item,
+                  pdfs: item.pdfs.map(update),
+                })),
+              },
+          );
+          onSaved();
+        }}
+      />
+    );
+  }
+  const Icon = categoryIcons[source.category] ?? File;
+  const categoryControl = source.source_key ? (
+    <button
+      className="purpose-button"
+      type="button"
+      aria-label="Set category"
+      aria-haspopup="dialog"
+      onClick={onCategory}
+      title={
+        (source.purpose ?? source.family_label ?? "Category") +
+        (source.purpose_locked ? " (locked)" : "") +
+        " · Change category"
+      }
+    >
+      {source.purpose_locked ? <Lock size={15} /> : <Tag size={15} />}
+      <span>{source.purpose ?? source.family_label ?? "Set category"}</span>
+    </button>
+  ) : null;
+  const contents = localOriginal ? (
+    <LocalOriginal
+      categoryControl={categoryControl}
+      courseId={courseId}
+      materialId={material}
+      source={source}
+      anchor={anchor}
+      onClose={compact ? closeSheet : undefined}
+    />
+  ) : !material ? (
+    <section className="file-summary">
+      {compact && (
+        <button aria-label="Close details" onClick={closeSheet}>
+          <X size={18} />
+        </button>
+      )}
+      <Icon size={42} strokeWidth={1.5} aria-hidden />
+      <h2>{source.title}</h2>
+      <SubmissionDetails source={source} />
+      {context && (
+        <div className="source-meta">
+          <FullName name={context} />
+        </div>
+      )}
+      {source.error ? (
+        <p role="alert">{source.error}</p>
+      ) : (
+        <p>
+          {source.locked || source.status === "needs_access"
+            ? "Canvas has restricted access to this item."
+            : url &&
+                source.resource_type === "quizzes" &&
+                source.status === "discovered"
+              ? "Open this quiz in Canvas."
+              : url
+                ? "Open in Canvas to check availability."
+                : "Canvas provided a listing without a file link."}
+        </p>
+      )}
+      <div className="source-actions">
+        {categoryControl}
+        {relatedLink}
+        {url && (
+          <a
+            className="link-button primary"
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open in Canvas <ExternalLink size={14} aria-hidden />
+          </a>
         )}
-      </section>
-      {selectedMaterial?.status === "ready" && (
-        <section className="panel">
-          <h3>Source passages</h3>
-          {passages.map((passage) => (
-            <button
-              key={passage.id}
-              className={`passage-row ${passageId === passage.id ? "selected" : ""}`}
-              onClick={() => onPassageSelect(passage.id)}
-            >
-              <Locator
-                kind={passage.locator_kind}
-                index={passage.locator_index}
-              />
-              <span>
-                {passage.text.slice(0, 180)}
-                {passage.text.length > 180 ? "…" : ""}
-              </span>
-            </button>
-          ))}
-          {passageTotal > passages.length && (
-            <button onClick={() => void onLoadMorePassages()}>
-              Load more passages ({passages.length} of {passageTotal})
+      </div>
+    </section>
+  ) : (
+    <div className="inspector-body" ref={panel}>
+      <section className="panel source-details">
+        <div className="detail-head">
+          <Icon size={19} aria-hidden />
+          <h2>{source.title}</h2>
+          {compact && (
+            <button aria-label="Close details" onClick={closeSheet}>
+              <X size={18} />
             </button>
           )}
-        </section>
-      )}
-      {selectedMaterial?.status === "ready" && passageId && (
-        <form
-          className="panel concept-form"
-          onSubmit={(event) => onCreateConcept(event)}
-        >
-          <h3>Create source based concept</h3>
-          <p>
-            This is your own course interpretation. The selected passage remains
-            linked as evidence.
+        </div>
+        <div className="source-subhead">
+          {context && (
+            <div className="source-meta">
+              <FullName name={context} />
+            </div>
+          )}
+          <div className="source-actions">
+            {focused && (
+              <button
+                className="link-button"
+                aria-label="Return to library"
+                onClick={onClose}
+              >
+                <ArrowLeft size={14} /> Library
+              </button>
+            )}
+            {canFind && (
+              <button
+                type="button"
+                className={"link-button" + (references ? "" : " primary")}
+                onClick={() => setReferences(!references)}
+              >
+                {references ? <ArrowLeft size={14} /> : <Sparkles size={14} />}
+                {references ? "Instructions" : "Find references"}
+              </button>
+            )}
+            {!references && categoryControl}
+            {relatedLink}
+            {source.source_kind !== "canvas_html" && (
+              <a
+                className="link-button"
+                aria-label="Open original"
+                href={`/api/courses/${courseId}/materials/${material}/original`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <FileText size={14} /> Original
+              </a>
+            )}
+            {url && (
+              <a
+                className="link-button"
+                href={url}
+                aria-label="Open in Canvas"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Canvas <ExternalLink size={13} />
+              </a>
+            )}
+          </div>
+        </div>
+        <SubmissionDetails source={source} />
+        {!readable && (
+          <span className={"status-chip " + source.status}>
+            {statuses[source.status]}
+          </span>
+        )}
+        {source.error && (
+          <p role="alert" className="form-error">
+            {source.error}
           </p>
-          <label>
-            Concept title
-            <input
-              required
-              maxLength={240}
-              value={conceptTitle}
-              onChange={(event) => onConceptTitleChange(event.target.value)}
-            />
-          </label>
-          <label>
-            What it means
-            <textarea
-              required
-              maxLength={4000}
-              rows={3}
-              value={conceptSummary}
-              onChange={(event) => onConceptSummaryChange(event.target.value)}
-            />
-          </label>
-          <button
-            className="primary"
-            disabled={saving || !conceptTitle.trim() || !conceptSummary.trim()}
-          >
-            Save concept
-          </button>
-        </form>
+        )}
+        {source.locked && !source.related_locked && (
+          <p>Canvas has locked this item in the module.</p>
+        )}
+      </section>
+      {canFind && references ? (
+        <References
+          course={courseId}
+          material={material}
+          title={source.title}
+        />
+      ) : (
+        readable && (
+          <section className="panel passage-panel">
+            {error && (
+              <p role="alert">
+                {error}{" "}
+                <button onClick={() => setRevision((n) => n + 1)}>Retry</button>
+              </p>
+            )}
+            {loading ? (
+              <p role="status">Loading preview…</p>
+            ) : (
+              <>
+                {!error && !passages.length && !page?.images.length && (
+                  <p>No preview is available.</p>
+                )}
+                <div
+                  className="passage-list"
+                  tabIndex={0}
+                  aria-label="Document preview"
+                  role="region"
+                  key={offset}
+                >
+                  {page?.unavailable_links.map((label, i) => (
+                    <small className="canvas-image-missing" key={i}>
+                      {label} · Unavailable in Canvas
+                    </small>
+                  ))}
+                  {page?.images.map(renderImage)}
+                  {page?.attachments?.length ? (
+                    <div className="passage-row">
+                      {page.attachments.map(renderFile)}
+                    </div>
+                  ) : null}
+                  {passages.map((p) => {
+                    const quoted = anchor === p.id;
+                    const linked = [...p.pdfs, ...p.files];
+                    const onlyFiles =
+                      linked.length > 0 &&
+                      linked.map((file) => file.name).join(" ") === p.text;
+                    return (
+                      <div
+                        key={p.id}
+                        className={"passage-row" + (quoted ? " selected" : "")}
+                      >
+                        {quoted && (
+                          <Locator
+                            kind={p.locator_kind}
+                            index={p.locator_index}
+                          />
+                        )}
+                        {(!onlyFiles ||
+                          quoted ||
+                          p.unavailable_after.length > 0) && (
+                          <PreviewText
+                            text={p.text}
+                            ends={p.unavailable_after}
+                          />
+                        )}
+                        {p.images.map(renderImage)}
+                        {linked.map(renderFile)}
+                      </div>
+                    );
+                  })}
+                </div>
+                {total > 20 && (
+                  <div className="library-pages" aria-label="Reading pages">
+                    <button
+                      disabled={!offset}
+                      onClick={() => setOffset(offset - 20)}
+                    >
+                      Previous
+                    </button>
+                    <span>
+                      {offset / 20 + 1} / {Math.ceil(total / 20)}
+                    </span>
+                    <button
+                      disabled={offset + passages.length >= total}
+                      onClick={() => setOffset(offset + 20)}
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        )
       )}
+    </div>
+  );
+  return compact ? (
+    <dialog
+      className="material-inspector library-dialog"
+      ref={dialog}
+      aria-label="Material details"
+      onCancel={(event) => {
+        event.preventDefault();
+        closeSheet();
+      }}
+    >
+      {contents}
+    </dialog>
+  ) : (
+    <aside
+      className={"material-inspector" + (focused ? " reading-mode" : "")}
+      aria-label="Material details"
+      onKeyDown={(e) => {
+        if (focused && e.key === "Escape") onClose();
+      }}
+    >
+      {contents}
     </aside>
   );
 }

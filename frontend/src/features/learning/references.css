@@ -1,0 +1,111 @@
+.reference-pane {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  container-type: inline-size;
+}
+.ref-row,
+.ref-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+}
+.ref-row {
+  justify-content: space-between;
+}
+.ref-top {
+  padding: 13px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.ref-top h3 {
+  font-size: 15px;
+  margin: 0;
+}
+.ref-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  min-height: 0;
+  flex: 1;
+  padding: 0 22px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ref-item {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ref-item > svg {
+  color: var(--green);
+  margin-top: 6px;
+}
+.ref-item strong {
+  flex: 1 1 170px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.ref-item p {
+  font-size: 13px;
+  margin: 3px 0 0;
+  color: var(--muted);
+}
+.ref-item p span {
+  color: var(--green);
+  font-weight: 600;
+}
+.ref-item .ref-pages {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ref-list [role="alert"] {
+  color: var(--error);
+}
+.reference-pane .link-button {
+  font-size: 12px;
+  min-height: 32px;
+  padding: 6px 9px;
+  white-space: nowrap;
+  margin: 0;
+  gap: 6px;
+}
+.ref-item a.primary,
+.ref-item button.primary {
+  color: var(--green);
+  background: var(--paper);
+  border-color: #cfdbd3;
+}
+.ref-item a.primary:hover,
+.ref-item button.primary:hover {
+  background: var(--selected);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reference-pane,
+  .ref-list {
+    animation: cyp-slide var(--motion-content) var(--motion-ease);
+  }
+}
+@container (max-width:500px) {
+  .ref-top,
+  .ref-list {
+    padding-inline: 13px;
+  }
+  .ref-item {
+    grid-template-columns: 1fr;
+  }
+  .ref-item > svg {
+    display: none;
+  }
+  .ref-buttons {
+    gap: 5px;
+  }
+  .ref-item strong {
+    flex-basis: 140px;
+  }
+}

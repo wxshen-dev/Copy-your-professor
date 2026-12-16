@@ -2,7 +2,6 @@ import { request } from "./client";
 import type {
   Course,
   CoursePage,
-  Preferences,
   ProviderResult,
   InferenceStatus,
   TodayTasks,
@@ -17,17 +16,12 @@ export const workspaceApi = {
       method: "POST",
       body: JSON.stringify(value),
     }),
-  settings: () => request<Preferences>("/settings"),
-  saveSettings: (value: Preferences) =>
-    request<Preferences>("/settings", {
-      method: "PUT",
-      body: JSON.stringify(value),
-    }),
   checkProvider: (provider: string) =>
     request<ProviderResult>("/settings/providers/test", {
       method: "POST",
       body: JSON.stringify({ provider }),
     }),
   inferenceStatus: () => request<InferenceStatus>("/settings/inference"),
-  today: () => request<TodayTasks>("/today"),
+  today: (courseId?: number) =>
+    request<TodayTasks>(`/today${courseId ? `?course_id=${courseId}` : ""}`),
 };

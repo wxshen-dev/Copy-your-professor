@@ -1,7 +1,10 @@
 import { request } from "./client";
 import type {
   Material,
+  LibraryQuery,
+  LibraryPage,
   MaterialPage,
+  Passage,
   PassagePage,
   ExplanationPart,
   Concept,
@@ -11,6 +14,15 @@ import type {
 } from "./types";
 
 export const learningApi = {
+  library: (courseId: number, query: LibraryQuery, signal: AbortSignal) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== "" && value !== 0) params.set(key, String(value));
+    }
+    return request<LibraryPage>(`/courses/${courseId}/library?${params}`, {
+      signal,
+    });
+  },
   materials: (courseId: number, search = "", status = "", offset = 0) =>
     request<MaterialPage>(
       `/courses/${courseId}/materials?limit=50&offset=${offset}&search=${encodeURIComponent(search)}${status ? `&status=${status}` : ""}`,
@@ -19,15 +31,17 @@ export const learningApi = {
     request<Material & { passage_count: number }>(
       `/courses/${courseId}/materials/${materialId}`,
     ),
-  passages: (courseId: number, materialId: number, offset = 0) =>
+  passage: (courseId: number, passageId: number, signal: AbortSignal) =>
+    request<Passage>(`/courses/${courseId}/passages/${passageId}`, { signal }),
+  passages: (
+    courseId: number,
+    materialId: number,
+    offset = 0,
+    anchor?: number | null,
+  ) =>
     request<PassagePage>(
-      `/courses/${courseId}/materials/${materialId}/passages?limit=20&offset=${offset}`,
+      `/courses/${courseId}/materials/${materialId}/passages?limit=20&offset=${offset}${anchor ? "&anchor_id=" + anchor : ""}`,
     ),
-  createTextMaterial: (courseId: number, title: string, text: string) =>
-    request<Material>(`/courses/${courseId}/materials/text`, {
-      method: "POST",
-      body: JSON.stringify({ title, text }),
-    }),
   uploadMaterial: (courseId: number, file: File) => {
     const body = new FormData();
     body.append("file", file);

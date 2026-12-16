@@ -1,383 +1,431 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
+import { Tags, Upload, ListChecks, RefreshCw } from "lucide-react";
 import {
   api,
-  type CanvasResource,
   type CanvasSummary,
   type Course,
+  type LibraryPage,
+  type LibraryQuery,
+  type LibrarySource,
   type Material,
-  type Passage,
 } from "../../shared/api";
 import { Heading, CourseNeeded } from "./components";
-import { CanvasModulesPanel } from "./CanvasModulesPanel";
-import { PasteSourceForm } from "./PasteSourceForm";
 import { MaterialsMetrics } from "./MaterialsMetrics";
 import { SourceInventory } from "./SourceInventory";
 import { MaterialInspector } from "./MaterialInspector";
+import { sourceKey } from "./libraryLabels";
+import { CategoryDialog, type CategoryPanel } from "./CategoryDialog";
+import { clearFacets, MaterialFilters } from "./MaterialFilters";
 import "./learning.css";
+import "./library.css";
+import "./categories.css";
+
+const initial: LibraryQuery = {
+  view: "category",
+  week_offset: 0,
+  detail: 0,
+  group: "",
+  search: "",
+  ...clearFacets,
+  sort: "course",
+  offset: 0,
+  group_offset: 0,
+};
+const small = window.matchMedia("(max-width: 939px)");
+
+function linkedSource(m: Material): LibrarySource {
+  return {
+    source_key: null,
+    resource_type: null,
+    file_format: null,
+    purpose_id: null,
+    purpose: null,
+    purpose_origin: null,
+    purpose_locked: false,
+    family_only: null,
+    family: null,
+    family_label: null,
+    pending_review: false,
+    material_id: m.id,
+    resource_id: null,
+    item_id: null,
+    title: m.title,
+    source_kind: m.source_kind,
+    status: m.status,
+    origin: m.source_kind === "lecture_transcript" ? "classroom" : m.origin,
+    category: m.origin === "canvas" ? "Canvas HTML" : "Local source",
+    modules: m.canvas_modules,
+    html_url: m.canvas_url,
+    locked: false,
+    file_count: 0,
+    activity_kind: null,
+    submission_rule: null,
+    grading_type: null,
+    grading_note: null,
+    grade_recorded: null,
+    instruction_excerpt: null,
+    points_possible: null,
+    related_url: null,
+    related_locked: false,
+    submission_types: null,
+    submission_state: null,
+    submitted_at: null,
+    checked_at: null,
+    submission_late: null,
+    submission_locked: null,
+    due_at: null,
+    byte_size: m.byte_size,
+    error: m.processing_error,
+  };
+}
 
 export function MaterialsPage({ course }: { course: Course | null }) {
-  const [items, setItems] = useState<Material[]>([]);
-  const [total, setTotal] = useState(0);
-  const [ready, setReady] = useState(0);
-  const [attention, setAttention] = useState(0);
-  const [selected, setSelected] = useState<number | null>(null);
-  const [passages, setPassages] = useState<Passage[]>([]);
-  const [passageTotal, setPassageTotal] = useState(0);
-  const [search, setSearch] = useState("");
-  const [searchInput, setSearchInput] = useState("");
-  const [status, setStatus] = useState("");
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [conceptTitle, setConceptTitle] = useState("");
-  const [conceptSummary, setConceptSummary] = useState("");
-  const [passageId, setPassageId] = useState<number | null>(null);
-  const [pasteOpen, setPasteOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-  const [loading, setLoading] = useState(false);
+  if (!course)
+    return (
+      <>
+        <Heading title="Materials" />
+        <CourseNeeded />
+      </>
+    );
+  return <Library course={course} />;
+}
+
+function Library({ course }: { course: Course }) {
+  const viewKey = "cyp-library-view-" + course.id;
+  const [params, setParams] = useSearchParams();
+  const requested = Number(params.get("material")) || null;
+  const anchor = Number(params.get("passage")) || null;
+  const [panel, setPanel] = useState<CategoryPanel | "filters" | null>(null);
+  const [page, setPage] = useState<LibraryPage | null>(null);
+  const [query, setQuery] = useState<LibraryQuery>(() => {
+    const view = params.get("view") ?? sessionStorage.getItem(viewKey);
+    if (view === "work" || view === "week")
+      return { ...initial, view, sort: "due" };
+    // Old source-directory links and saved views now open the full inventory.
+    if (view === "source" || view === "type")
+      return { ...initial, view: "all" };
+    return view === "module" || view === "all" ? { ...initial, view } : initial;
+  });
+  const [summary, setSummary] = useState<CanvasSummary | null>(null);
+  const [selected, setSelected] = useState<LibrarySource | null>(null);
+  const [compact, setCompact] = useState(small.matches);
+  const [showDetails, setShowDetails] = useState(!!requested);
+  const [revision, setRevision] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<"sync" | "save" | "check" | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [revision, setRevision] = useState(0);
-  const [canvasSummary, setCanvasSummary] = useState<CanvasSummary | null>(
-    null,
-  );
-  const [canvasResources, setCanvasResources] = useState<CanvasResource[]>([]);
-  const [canvasResourceTotal, setCanvasResourceTotal] = useState(0);
-  const [selectedCanvasResource, setSelectedCanvasResource] = useState<
-    number | null
-  >(null);
-  const selectedMaterial = items.find((item) => item.id === selected) ?? null;
-  const selectedResource =
-    canvasResources.find((item) => item.id === selectedCanvasResource) ?? null;
-  const materialResource =
-    canvasResources.find((item) => item.material_id === selected) ?? null;
-  const unavailableResources = canvasResources.filter(
-    (item) =>
-      !item.material_id &&
-      (!search || item.title.toLowerCase().includes(search.toLowerCase())) &&
-      (!status || status === item.status),
-  );
+  const file = useRef<HTMLInputElement>(null);
+  const id = course.id;
+  const activeGroup = page?.groups.find((group) => group.key === page.active);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSearch(searchInput.trim()), 250);
-    return () => window.clearTimeout(timer);
-  }, [searchInput]);
-
+    const resize = () => setCompact(small.matches);
+    small.addEventListener("change", resize);
+    return () => small.removeEventListener("change", resize);
+  }, []);
   useEffect(() => {
-    if (!course) return;
     let live = true;
+    api
+      .canvasSummary(id)
+      .then((result) => live && setSummary(result))
+      .catch((e) => live && setError(e.message));
+    return () => {
+      live = false;
+    };
+  }, [id, revision]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = controller.signal;
     setLoading(true);
-    setError("");
     api
-      .materials(
-        course.id,
-        search,
-        status === "needs_access" || status === "discovered" ? "" : status,
+      .library(
+        id,
+        requested ? { ...query, focus_id: requested } : query,
+        signal,
       )
-      .then((page) => {
-        if (!live) return;
-        setItems(page.items);
-        setTotal(page.total);
-        setReady(page.ready);
-        setAttention(page.needs_attention);
-        setSelected((current) =>
-          page.items.some((item) => item.id === current)
-            ? current
-            : (page.items[0]?.id ?? null),
-        );
+      .then(async (result) => {
+        if (signal.aborted) return;
+        if (query.view === "module" && !result.module_count) {
+          sessionStorage.removeItem(viewKey);
+          setQuery({
+            ...query,
+            view: "category",
+            group: "",
+            offset: 0,
+            group_offset: 0,
+          });
+          return;
+        }
+        setPage(result);
+        let source = result.items[0] ?? null;
+        if (requested) {
+          source =
+            result.items.find((item) => item.material_id === requested) ??
+            result.focused ??
+            linkedSource(await api.material(id, requested));
+        }
+        if (!signal.aborted)
+          setSelected((current) =>
+            !requested && current
+              ? (result.items.find(
+                  (row) => sourceKey(row) === sourceKey(current),
+                ) ?? source)
+              : source,
+          );
       })
-      .catch((issue) => live && setError((issue as Error).message))
-      .finally(() => live && setLoading(false));
-    return () => {
-      live = false;
-    };
-  }, [course?.id, search, status, revision]);
-  useEffect(() => {
-    if (!course || !selected) {
-      setPassages([]);
-      setPassageTotal(0);
-      return;
-    }
-    let live = true;
-    api
-      .passages(course.id, selected)
-      .then((page) => {
-        if (live) {
-          setPassages(page.items);
-          setPassageTotal(page.total);
-          setPassageId(page.items[0]?.id ?? null);
+      .catch((e) => {
+        if (!signal.aborted) {
+          setError(e.message);
+          setSelected(null);
+          setPage(null);
         }
       })
-      .catch((issue) => live && setError((issue as Error).message));
-    return () => {
-      live = false;
-    };
-  }, [course?.id, selected, revision]);
-  useEffect(() => {
-    if (!course) return;
-    let live = true;
-    api
-      .canvasSummary(course.id)
-      .then((value) => live && setCanvasSummary(value))
-      .catch((issue) => live && setError((issue as Error).message));
-    api
-      .canvasResources(course.id, 0, 100)
-      .then((page) => {
-        if (live) {
-          setCanvasResources(page.items);
-          setCanvasResourceTotal(page.total);
-        }
-      })
-      .catch((issue) => live && setError((issue as Error).message));
-    return () => {
-      live = false;
-    };
-  }, [course?.id, revision]);
-
-  async function upload(file?: File) {
-    if (!course || !file) return;
-    setSaving(true);
-    setError("");
-    setNotice("");
-    try {
-      const material = await api.uploadMaterial(course.id, file);
-      setSearch("");
-      setSearchInput("");
-      setStatus("");
-      setSelected(material.id);
-      setRevision((n) => n + 1);
-      setNotice(
-        material.status === "ready"
-          ? "Source imported. Open a passage to create a concept."
-          : `Import needs attention: ${material.processing_error ?? material.status}`,
-      );
-    } catch (issue) {
-      setError((issue as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  }
-  async function paste(event: FormEvent) {
-    event.preventDefault();
-    if (!course) return;
-    setSaving(true);
-    setError("");
-    setNotice("");
-    try {
-      const material = await api.createTextMaterial(course.id, title, body);
-      setPasteOpen(false);
-      setTitle("");
-      setBody("");
-      setSearch("");
-      setSearchInput("");
-      setStatus("");
-      setSelected(material.id);
-      setRevision((n) => n + 1);
-      setNotice("Text imported with paragraph anchors.");
-    } catch (issue) {
-      setError((issue as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  }
-  async function createConcept(event: FormEvent) {
-    event.preventDefault();
-    if (!course || !passageId) return;
-    setSaving(true);
-    setError("");
-    setNotice("");
-    try {
-      const concept = await api.createConcept(course.id, {
-        title: conceptTitle,
-        summary: conceptSummary,
-        source_passage_id: passageId,
+      .finally(() => {
+        if (!signal.aborted) setLoading(false);
       });
-      setConceptTitle("");
-      setConceptSummary("");
-      setNotice(
-        `Concept “${concept.title}” saved with its source. A recall task is now on Today.`,
-      );
-    } catch (issue) {
-      setError((issue as Error).message);
-    } finally {
-      setSaving(false);
-    }
+    return () => controller.abort();
+  }, [id, query, revision, requested, viewKey]);
+
+  const change = useCallback(
+    (patch: Partial<LibraryQuery>) => {
+      if (patch.view) sessionStorage.setItem(viewKey, patch.view);
+      if (requested || (patch.view && params.has("view")))
+        setParams({}, { replace: true });
+      setError("");
+      setNotice("");
+      setShowDetails(false);
+      setQuery((prev) => ({
+        ...prev,
+        ...(patch.view ? { week_offset: 0 } : {}),
+        // Deadline applies to both views. Never leave invisible filters active.
+        ...(patch.view && (patch.view === "work") !== (prev.view === "work")
+          ? { ...clearFacets, deadline: prev.deadline }
+          : {}),
+        offset: 0,
+        group_offset: 0,
+        group: "",
+        detail: 0,
+        ...patch,
+      }));
+    },
+    [requested, params, setParams, viewKey],
+  );
+
+  function select(item: LibrarySource) {
+    setSelected(item);
+    setShowDetails(true);
   }
-  async function loadMoreMaterials() {
-    if (!course) return;
-    setError("");
-    try {
-      const page = await api.materials(
-        course.id,
-        search,
-        status === "needs_access" || status === "discovered" ? "" : status,
-        items.length,
-      );
-      setItems((current) => [...current, ...page.items]);
-    } catch (issue) {
-      setError((issue as Error).message);
-    }
-  }
-  async function loadMoreCanvasResources() {
-    if (!course) return;
-    setError("");
-    try {
-      const page = await api.canvasResources(
-        course.id,
-        canvasResources.length,
-        100,
-      );
-      setCanvasResources((current) => [...current, ...page.items]);
-    } catch (issue) {
-      setError((issue as Error).message);
-    }
-  }
-  async function syncCanvas() {
-    if (!course) return;
-    setSyncing(true);
+
+  async function importSource(upload: File) {
+    setBusy("save");
     setError("");
     setNotice("");
     try {
-      const run = await api.canvasSync(course.id);
+      const m = await api.uploadMaterial(id, upload);
+      setQuery({ ...initial, view: "all", sort: "recent" });
+      setParams({ material: String(m.id) }, { replace: true });
+      setShowDetails(true);
       setNotice(
-        `Canvas sync ${run.status === "completed" ? "completed" : "finished with attention needed"}. ${run.ready_count} ready; ${run.attention_count} need attention.`,
+        m.status === "ready" || m.status === "saved" || m.source_kind === "pdf"
+          ? "Added to your materials."
+          : "Saved. Preview unavailable.",
       );
-      setRevision((value) => value + 1);
-    } catch (issue) {
-      setError((issue as Error).message);
+    } catch (e) {
+      setError((e as Error).message);
     } finally {
-      setSyncing(false);
+      setBusy(null);
     }
   }
-  async function loadMorePassages() {
-    if (!course || !selected) return;
+
+  async function checkSubmissions() {
+    setBusy("check");
     setError("");
+    setNotice("");
     try {
-      const page = await api.passages(course.id, selected, passages.length);
-      setPassages((current) => [...current, ...page.items]);
-    } catch (issue) {
-      setError((issue as Error).message);
+      await api.refreshSubmissions(id);
+      setQuery((current) => ({ ...current }));
+    } catch {
+      setError(
+        "Couldn’t check submissions. Check Canvas for your latest status.",
+      );
+    } finally {
+      setBusy(null);
     }
   }
+
+  async function sync() {
+    setBusy("sync");
+    setError("");
+    setNotice("");
+    try {
+      await api.canvasSync(id);
+      setRevision((n) => n + 1);
+    } catch {
+      setError(
+        "Couldn’t sync materials. Check the Canvas connection in Settings and try again.",
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
-    <>
+    <div className="source-library motion-fade">
       <Heading
-        eyebrow={`${course?.code || "COURSE"} / SOURCE LIBRARY`}
+        eyebrow={course.code || course.name}
         title="Materials"
-        subtitle="Canvas and local sources, organized by course module."
+        subtitle={
+          <MaterialsMetrics
+            page={page}
+            summary={summary}
+            work={query.view === "work"}
+          />
+        }
         action={
-          course && (
-            <div className="heading-actions">
-              <label className="link-button file-action">
-                Upload files
+          <div className="heading-actions">
+            {!!page?.review_count && (
+              <button
+                className="link-button"
+                disabled={!!busy}
+                onClick={() => setPanel("review")}
+              >
+                <Tags size={14} /> Review suggestions ({page.review_count})
+              </button>
+            )}
+            {query.view === "work" && summary?.linked ? (
+              <button
+                className="primary"
+                disabled={!!busy}
+                onClick={() => void checkSubmissions()}
+              >
+                <ListChecks size={14} />
+                {busy === "check" ? "Checking..." : "Check submissions"}
+              </button>
+            ) : (
+              <>
                 <input
                   type="file"
-                  accept=".pdf,.txt,application/pdf,text/plain"
-                  disabled={saving}
-                  onChange={(event) => {
-                    void upload(event.target.files?.[0]);
-                    event.target.value = "";
+                  hidden
+                  ref={file}
+                  accept=".pdf,.txt,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.tsv,.odt,.ods,.odp,.jpg,.png,.gif,.jpeg"
+                  onChange={(e) => {
+                    const chosen = e.target.files?.[0];
+                    e.target.value = "";
+                    if (chosen) void importSource(chosen);
                   }}
                 />
-              </label>
-              <button onClick={() => setPasteOpen(!pasteOpen)}>
-                Paste text
-              </button>
-              {canvasSummary?.linked && (
                 <button
-                  className="primary"
-                  disabled={syncing}
-                  onClick={() => void syncCanvas()}
+                  className="link-button"
+                  disabled={!!busy}
+                  onClick={() => file.current?.click()}
                 >
-                  {syncing ? "Syncing…" : "Sync Canvas"}
+                  <Upload size={14} />
+                  Upload files
                 </button>
-              )}
-            </div>
-          )
+              </>
+            )}
+            {summary?.linked && query.view !== "work" && (
+              <button
+                className="primary"
+                disabled={!!busy}
+                onClick={() => void sync()}
+              >
+                <RefreshCw size={14} />
+                {busy === "sync" ? "Syncing…" : "Sync Canvas"}
+              </button>
+            )}
+          </div>
         }
       />
-      {!course ? (
-        <CourseNeeded />
-      ) : (
-        <>
-          {error && (
-            <div className="error-banner" role="alert">
-              {error}{" "}
-              <button onClick={() => setRevision((n) => n + 1)}>Retry</button>
-            </div>
-          )}
-          {notice && (
-            <div className="learning-notice" role="status">
-              {notice}
-            </div>
-          )}
-          {pasteOpen && (
-            <PasteSourceForm
-              title={title}
-              body={body}
-              saving={saving}
-              onTitleChange={setTitle}
-              onBodyChange={setBody}
-              onCancel={() => setPasteOpen(false)}
-              onSubmit={(event) => void paste(event)}
-            />
-          )}
-          <MaterialsMetrics
-            ready={ready}
-            attention={attention}
-            canvasSummary={canvasSummary}
-          />
-          <div className="materials-layout">
-            <SourceInventory
-              items={items}
-              total={total}
-              selected={selected}
-              canvasResources={canvasResources}
-              canvasResourceTotal={canvasResourceTotal}
-              selectedCanvasResource={selectedCanvasResource}
-              unavailableResources={unavailableResources}
-              loading={loading}
-              status={status}
-              searchInput={searchInput}
-              onStatusChange={setStatus}
-              onSearchInputChange={setSearchInput}
-              onSelectMaterial={(id) => {
-                setSelected(id);
-                setSelectedCanvasResource(null);
-              }}
-              onSelectCanvasResource={(id) => {
-                setSelected(null);
-                setSelectedCanvasResource(id);
-              }}
-              onLoadMoreMaterials={loadMoreMaterials}
-              onLoadMoreCanvasResources={loadMoreCanvasResources}
-            />
-            <MaterialInspector
-              courseId={course.id}
-              selectedMaterial={selectedMaterial}
-              selectedResource={selectedResource}
-              materialResource={materialResource}
-              passages={passages}
-              passageTotal={passageTotal}
-              passageId={passageId}
-              conceptTitle={conceptTitle}
-              conceptSummary={conceptSummary}
-              saving={saving}
-              onPassageSelect={setPassageId}
-              onLoadMorePassages={loadMorePassages}
-              onConceptTitleChange={setConceptTitle}
-              onConceptSummaryChange={setConceptSummary}
-              onCreateConcept={(event) => void createConcept(event)}
-            />
+      {!error &&
+        !busy &&
+        query.view !== "work" &&
+        summary?.last_sync?.sync_failed && (
+          <div className="error-banner" role="alert">
+            Canvas couldn’t finish syncing. Try Sync Canvas again.
           </div>
-          {canvasSummary?.linked && (
-            <CanvasModulesPanel
-              key={`${course.id}-${revision}`}
-              courseId={course.id}
-            />
-          )}
-        </>
+        )}
+      {error && (
+        <div className="error-banner" role="alert">
+          {error}
+          {!page && <button onClick={() => change(initial)}>Reset view</button>}
+        </div>
       )}
-    </>
+      {notice && (
+        <div className="learning-notice" role="status">
+          {notice}
+        </div>
+      )}
+      <div className="materials-layout panel">
+        <SourceInventory
+          page={page}
+          query={query}
+          loading={loading}
+          selected={selected}
+          onSelect={select}
+          onFilters={() => setPanel("filters")}
+          onManage={setPanel}
+          onQuery={change}
+          onReset={() => change({ ...clearFacets, search: "" })}
+        />
+        {selected && (!compact || showDetails) ? (
+          <MaterialInspector
+            key={sourceKey(selected) + ":" + (anchor ?? "") + ":" + revision}
+            courseId={id}
+            onCategory={() => setPanel("assign")}
+            source={selected}
+            visibleModule={
+              !compact &&
+              selected.item_id &&
+              activeGroup &&
+              activeGroup.count > 1
+                ? activeGroup.title
+                : undefined
+            }
+            onSaved={() =>
+              setQuery((prev) => ({
+                ...prev,
+                group: page?.active ?? prev.group,
+              }))
+            }
+            anchor={selected.material_id === requested ? anchor : null}
+            compact={compact}
+            onClose={() => {
+              if (anchor) setParams({}, { replace: true });
+              setShowDetails(false);
+            }}
+          />
+        ) : (
+          !compact &&
+          !!page?.matched && (
+            <aside className="library-empty">
+              {loading ? "Loading details…" : "Choose a material to preview."}
+            </aside>
+          )
+        )}
+      </div>
+      {panel === "filters" && page && (
+        <MaterialFilters
+          query={query}
+          page={page}
+          apply={change}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel && panel !== "filters" && page && (
+        <CategoryDialog
+          courseId={id}
+          panel={panel}
+          source={selected}
+          onClose={() => setPanel(null)}
+          onUpdate={(assigned) => {
+            if (assigned && compact && !requested) setShowDetails(false);
+            setQuery((prev) => ({ ...prev }));
+          }}
+        />
+      )}
+    </div>
   );
 }

@@ -4,13 +4,18 @@ import type {
   CanvasCourse,
   CanvasPreview,
   CanvasSync,
-  CanvasResourcePage,
   CanvasSummary,
-  CanvasModule,
-  CanvasModuleItem,
+  CanvasFile,
 } from "./types";
 
 export const canvasApi = {
+  inlineImageUrl: (courseId: number, fileId: number) =>
+    `/api/canvas/courses/${courseId}/images/${fileId}`,
+  saveCanvasPDF: (courseId: number, materialId: number, fileId: number) =>
+    request<CanvasFile>(
+      `/canvas/courses/${courseId}/materials/${materialId}/pdfs/${fileId}`,
+      { method: "POST" },
+    ),
   canvasStatus: () => request<CanvasStatus>("/canvas/status"),
   canvasTest: () =>
     request<{
@@ -27,24 +32,17 @@ export const canvasApi = {
       `/canvas/courses/${externalId}/import`,
       { method: "POST" },
     ),
+  refreshSubmissions: (courseId: number) =>
+    request<{ checked: number }>(
+      "/canvas/courses/" + courseId + "/submissions/refresh",
+      { method: "POST" },
+    ),
   canvasSync: (courseId: number) =>
     request<CanvasSync>(`/canvas/courses/${courseId}/sync`, { method: "POST" }),
   canvasRetry: (courseId: number, runId: number) =>
     request<CanvasSync>(`/canvas/courses/${courseId}/sync/${runId}/retry`, {
       method: "POST",
     }),
-  canvasResources: (courseId: number, offset = 0, limit = 50) =>
-    request<CanvasResourcePage>(
-      `/canvas/courses/${courseId}/resources?limit=${limit}&offset=${offset}`,
-    ),
   canvasSummary: (courseId: number) =>
     request<CanvasSummary>(`/canvas/courses/${courseId}/summary`),
-  canvasModules: (courseId: number, offset = 0) =>
-    request<{ items: CanvasModule[]; total: number }>(
-      `/canvas/courses/${courseId}/modules?limit=50&offset=${offset}`,
-    ),
-  canvasModuleItems: (courseId: number, moduleId: number, offset = 0) =>
-    request<{ items: CanvasModuleItem[]; total: number }>(
-      `/canvas/courses/${courseId}/modules/${moduleId}/items?limit=100&offset=${offset}`,
-    ),
 };

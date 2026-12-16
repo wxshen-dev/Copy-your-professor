@@ -210,6 +210,7 @@ export function CandidateInbox({
     }
   }
 
+  if (!graph?.nodes.length && !items.length && !error && !notice) return null;
   return (
     <section className="panel lens-panel candidate-inbox">
       <header>
@@ -238,11 +239,13 @@ export function CandidateInbox({
                 className={item.id === selectedId ? "selected" : ""}
                 onClick={() => select(item)}
               >
-                {item.kind} ·{" "}
-                {value(item.proposal, "title") ||
-                  value(item.proposal, "label") ||
-                  `#${item.id}`}
-                <small>
+                <span className="indicator-label">
+                  {item.kind} ·{" "}
+                  {value(item.proposal, "title") ||
+                    value(item.proposal, "label") ||
+                    `#${item.id}`}
+                </span>
+                <small className="indicator-meta">
                   {item.material_title} · {item.locator_kind}{" "}
                   {item.locator_index}
                 </small>

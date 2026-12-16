@@ -8,12 +8,15 @@ export type Material = {
     | "uploaded_text"
     | "pdf"
     | "canvas_html"
+    | "attachment"
     | "lecture_transcript";
-  status: "ready" | "needs_ocr" | "failed";
+  status: "saved" | "ready" | "needs_ocr" | "failed";
   is_current: boolean;
   byte_size: number;
   processing_error: string | null;
   origin: "manual" | "canvas";
+  canvas_url: string | null;
+  canvas_modules: string[];
   created_at: string;
 };
 
@@ -26,15 +29,36 @@ export type MaterialPage = {
   offset: number;
 };
 
+export type CanvasImage = {
+  file_id: number;
+  alt: string;
+  available: boolean;
+  unavailable_in_canvas: boolean;
+};
+
+export type CanvasFile = {
+  extension: string;
+  file_id: number;
+  name: string;
+  material_id: number | null;
+};
+
 export type Passage = {
   id: number;
   material_id: number;
-  locator_kind: "paragraph" | "pdf_page";
+  locator_kind: "paragraph" | "pdf_page" | "html_block" | "transcript_time";
   locator_index: number;
   text: string;
+  unavailable_after: number[];
+  images: CanvasImage[];
+  files: CanvasFile[];
+  pdfs: CanvasFile[];
 };
 
 export type PassagePage = {
+  unavailable_links: string[];
+  images: CanvasImage[];
+  attachments: CanvasFile[];
   items: Passage[];
   total: number;
   limit: number;
@@ -52,6 +76,8 @@ export type ExplanationPart = {
 export type Concept = {
   id: number;
   course_id: number;
+  provenance: string;
+  evidence_level: string;
   title: string;
   summary: string;
   what_text: string | null;

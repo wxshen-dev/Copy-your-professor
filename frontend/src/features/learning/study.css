@@ -1,0 +1,130 @@
+.study-rich-card .study-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.study-title-row h2 {
+  margin: 4px 0 10px;
+}
+.study-title-row span {
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 4px 6px;
+}
+.study-summary {
+  font-size: 14px;
+}
+.study-why-matters {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.study-source-block {
+  border-top: 1px solid var(--border);
+  padding-top: 15px;
+  margin-top: 14px;
+}
+.study-source-block p {
+  margin: 6px 0;
+  font-size: 12px;
+}
+.study-source-block blockquote {
+  max-height: 210px;
+  overflow: auto;
+}
+.study-explanations {
+  border-top: 1px solid var(--border);
+  margin-top: 15px;
+}
+.study-explanations details {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+}
+.study-explanations summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.study-explanations p {
+  font-size: 13px;
+  margin: 10px 0;
+}
+.study-explanations .study-english {
+  padding: 10px;
+  background: #f0f3ed;
+}
+.study-missing {
+  color: var(--muted);
+  font-size: 12px;
+}
+.study-trap {
+  margin-top: 12px;
+  font-size: 12px;
+}
+.study-trap strong {
+  color: #8d5e32;
+}
+.study-trap p {
+  margin: 5px 0 0;
+}
+.study-context-panel h3 {
+  margin: 0 0 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+}
+.study-context-panel > p,
+.study-context-panel > small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.study-signal {
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+.study-signal small,
+.study-signal strong {
+  display: block;
+}
+.study-signal small {
+  color: #8d5e32;
+  margin-bottom: 7px;
+}
+.study-signal p {
+  margin: 5px 0;
+}
+.study-signal blockquote {
+  margin: 6px 0;
+  padding: 8px;
+  background: #fffefa;
+}
+.study-signal a {
+  color: var(--green);
+}
+.study-related {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.study-related strong {
+  color: var(--green);
+}
+.study-related span {
+  color: var(--muted);
+  text-align: right;
+}
+.study-recall-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 700px) {
+  .study-rich-card .study-title-row {
+    align-items: start;
+    flex-direction: column;
+  }
+}

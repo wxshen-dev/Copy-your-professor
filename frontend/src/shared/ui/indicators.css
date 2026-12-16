@@ -1,0 +1,86 @@
+/* Keep navigation geometry independent of the label and selection weight. */
+:root {
+  --indicator-height: 56px;
+  --indicator-with-meta: 72px;
+}
+.indicator-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.indicator-meta,
+.full-name strong {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.full-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+  gap: 4px;
+}
+.full-name button[popoverTarget] {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: var(--green);
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.full-name button[popoverTarget]:hover {
+  background: var(--selected);
+}
+.name-popover {
+  width: min(420px, calc(100vw - 32px));
+  max-height: 55dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 10px 32px #1c352629;
+  font-size: 15px;
+  line-height: 1.6;
+  font-weight: 500;
+}
+.name-popover::backdrop {
+  background: #1d2d2433;
+}
+.name-popover button {
+  float: right;
+  margin: -6px -8px 4px 10px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .name-popover {
+    transition:
+      opacity var(--motion-exit) var(--motion-ease),
+      translate var(--motion-exit) var(--motion-ease),
+      display var(--motion-exit) allow-discrete,
+      overlay var(--motion-exit) allow-discrete;
+    opacity: 0;
+    translate: 0 var(--motion-step);
+  }
+  .name-popover:popover-open {
+    opacity: 1;
+    translate: none;
+  }
+  @starting-style {
+    .name-popover:popover-open {
+      opacity: 0;
+      translate: 0 var(--motion-step);
+    }
+  }
+}

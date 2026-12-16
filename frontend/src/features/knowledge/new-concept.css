@@ -1,0 +1,97 @@
+.graph-heading-actions {
+  flex-shrink: 0;
+}
+.new-concept {
+  width: min(540px, 94vw);
+  max-height: 90dvh;
+  padding: 22px;
+  overflow: auto;
+  color: var(--ink);
+  margin: auto;
+}
+.new-concept::backdrop {
+  background: #1e362c66;
+}
+body:has(.new-concept[open]) {
+  overflow: hidden;
+}
+.new-concept fieldset {
+  border: none;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.new-concept label,
+.new-concept p,
+.citation-heading,
+.citation-pages {
+  display: block;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.new-concept label {
+  font-weight: 600;
+}
+.new-concept p {
+  color: var(--muted);
+}
+.new-concept input,
+.new-concept textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 9px;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+.citation-heading,
+.citation-pages {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.citation-heading button {
+  flex: none;
+}
+.citation-list .citation-file { height: var(--indicator-height); }
+.citation-list {
+  height: clamp(155px, 27dvh, 260px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.citation-list p {
+  padding: 0 12px;
+}
+.citation-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.55;
+  font-weight: 400;
+}
+.citation-list button:focus-visible {
+  outline-offset: -3px;
+}
+.citation-list button[aria-pressed="true"] {
+  background: var(--selected);
+  box-shadow: inset 3px 0 var(--green);
+}
+.citation-list .source-locator {
+  display: block;
+}
+@media (max-width: 1100px) {
+  .page-heading:has(.graph-heading-actions) {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}

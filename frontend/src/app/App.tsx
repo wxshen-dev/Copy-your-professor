@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
-import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
+import {
+  Navigate,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router";
 import {
   BookOpen,
   ClipboardCheck,
-  FileText,
   Folder,
   Home,
-  Lightbulb,
   Mic,
   Network,
   NotebookTabs,
@@ -17,14 +22,17 @@ import {
 import { api, type Course } from "../shared/api";
 import { MaterialsPage } from "../features/learning/MaterialsPage";
 import { StudyPage } from "../features/learning/StudyPage";
+import { PracticePage } from "../features/learning/PracticePage";
 import { KnowledgeGraphPage } from "../features/knowledge/KnowledgeGraphPage";
 import { LensPage } from "../features/lens/LensPage";
 import { LiveClassroomPage } from "../features/live/LiveClassroomPage";
 import { Today } from "../features/today/TodayPage";
 import { Courses } from "../features/courses/CoursesPage";
-import { Overview } from "../features/overview/OverviewPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
+import { ExamPrepPage } from "../features/exam/ExamPrepPage";
 import "../style.css";
+import "../shared/ui/motion.css";
+import "../shared/ui/indicators.css";
 
 const groups = [
   {
@@ -37,29 +45,22 @@ const groups = [
   {
     label: "COURSE",
     entries: [
-      { title: "Overview", href: "/overview", icon: PanelLeft },
       { title: "Materials", href: "/materials", icon: Folder },
       { title: "Professor Lens", href: "/lens", icon: Target },
       { title: "Knowledge", href: "/knowledge", icon: Network },
-    ],
-  },
-  {
-    label: "WORK",
-    entries: [
       { title: "Live Classroom", href: "/live", icon: Mic },
-      { title: "Assignments", icon: FileText },
     ],
   },
   {
     label: "PREPARE",
     entries: [
-      { title: "Exam Prep", icon: NotebookTabs },
+      { title: "Exam Prep", href: "/exam", icon: NotebookTabs },
       { title: "Study", href: "/study", icon: BookOpen },
       { title: "Practice", href: "/practice", icon: ClipboardCheck },
     ],
   },
   {
-    label: "WORKSPACE",
+    label: "",
     entries: [{ title: "Settings", href: "/settings", icon: Sun }],
   },
 ];
@@ -70,6 +71,10 @@ export function App() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState<number | null>(() => {
+    if (location.pathname === "/materials") {
+      const target = Number(new URLSearchParams(location.search).get("course"));
+      if (Number.isSafeInteger(target) && target > 0) return target;
+    }
     const saved = window.localStorage.getItem("cyp_course_id");
     return saved ? Number(saved) : null;
   });
@@ -112,119 +117,40 @@ export function App() {
   }, [selected]);
 
   const activeCourse = courses.find((course) => course.id === selected) ?? null;
-  const section =
-    location.pathname === "/"
-      ? "Today"
-      : location.pathname === "/courses"
-        ? "Courses"
-        : location.pathname === "/settings"
-          ? "Settings"
-          : location.pathname === "/materials"
-            ? "Materials"
-            : location.pathname === "/knowledge"
-              ? "Knowledge"
-              : location.pathname === "/lens"
-                ? "Professor Lens"
-                : location.pathname === "/study"
-                  ? "Study"
-                  : location.pathname === "/practice"
-                    ? "Practice"
-                    : location.pathname === "/live"
-                      ? "Live Classroom"
-                      : "Overview";
-
   return (
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">
-            <Lightbulb size={22} />
-          </div>
+          <img className="brand-mark" src="/courselens.svg" alt="" />
           <div>
-            <strong>
-              Copy Your
-              <br />
-              Professor
-            </strong>
-            <small>Academic intelligence</small>
+            <strong>CourseLens</strong>
+            <small>AI Study Assistant</small>
           </div>
         </div>
         {groups.map((group, index) => (
           <nav
             className="nav-group"
-            aria-label={group.label}
+            aria-label={group.label || "Settings"}
             key={`${group.label}-${index}`}
           >
-            <div className="nav-heading">{group.label}</div>
-            {group.entries.map(({ title, href, icon: Icon }) =>
-              href ? (
-                <NavLink
-                  key={title}
-                  className={({ isActive }) =>
-                    `nav-link ${isActive ? "active" : ""}`
-                  }
-                  to={href}
-                >
-                  <Icon size={17} />
-                  <span>{title}</span>
-                </NavLink>
-              ) : (
-                <div
-                  key={title}
-                  className="nav-link deferred"
-                  aria-disabled="true"
-                  title="Planned for a later phase"
-                >
-                  <Icon size={17} />
-                  <span>{title}</span>
-                </div>
-              ),
-            )}
-            {index === 0 && (
-              <div className="course-switcher">
-                <label htmlFor="course-select">CURRENT COURSE</label>
-                <select
-                  id="course-select"
-                  value={selected ?? ""}
-                  onChange={(event) => {
-                    setSelected(Number(event.target.value));
-                    navigate("/overview");
-                  }}
-                  disabled={!courses.length}
-                >
-                  {courses.length ? (
-                    courses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.code ? `${c.code} · ` : ""}
-                        {c.name}
-                      </option>
-                    ))
-                  ) : (
-                    <option value="">No course yet</option>
-                  )}
-                </select>
-              </div>
-            )}
+            {group.label && <div className="nav-heading">{group.label}</div>}
+            {group.entries.map(({ title, href, icon: Icon }) => (
+              <NavLink
+                key={title}
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? "active" : ""}`
+                }
+                to={href}
+              >
+                <Icon size={17} />
+                <span>{title}</span>
+              </NavLink>
+            ))}
           </nav>
         ))}
-        <div className="sidebar-footer">
-          Local workspace · Single user
-          <br />
-          Local course workspace
-        </div>
       </aside>
       <div className="workspace">
-        <header className="topbar">
-          <span>Workspace / {section}</span>
-          <div className="topbar-right">
-            <span className="status-dot">●</span>
-            <span>Local workspace</span>
-            <span className="topbar-course">
-              {activeCourse?.code || activeCourse?.name || "No course"}
-            </span>
-          </div>
-        </header>
-        <main className="content">
+        <main className="content" key={location.pathname}>
           {courseError && (
             <div className="error-banner" role="alert">
               Cannot load courses: {courseError}{" "}
@@ -245,6 +171,12 @@ export function App() {
                     setSelected(courseId);
                     navigate(`/study?concept=${conceptId}`);
                   }}
+                  onOpenExam={(courseId, assessmentId, conceptId) => {
+                    setSelected(courseId);
+                    navigate(
+                      `/exam?assessment=${assessmentId}&concept=${conceptId}`,
+                    );
+                  }}
                 />
               }
             />
@@ -258,12 +190,12 @@ export function App() {
                   selected={selected}
                   onSelected={(id) => {
                     setSelected(id);
-                    navigate("/overview");
+                    navigate("/materials");
                   }}
                   onCreated={async (id) => {
                     await refreshCourses();
                     setSelected(id);
-                    navigate("/overview");
+                    navigate("/materials");
                   }}
                   onLoadMore={loadMoreCourses}
                 />
@@ -271,13 +203,7 @@ export function App() {
             />
             <Route
               path="/overview"
-              element={
-                <Overview
-                  course={activeCourse}
-                  loading={loadingCourses}
-                  onCreate={() => navigate("/courses")}
-                />
-              }
+              element={<Navigate replace to="/materials" />}
             />
             <Route
               path="/settings"
@@ -292,7 +218,9 @@ export function App() {
             />
             <Route
               path="/materials"
-              element={<MaterialsPage course={activeCourse} />}
+              element={
+                <MaterialsPage key={activeCourse?.id} course={activeCourse} />
+              }
             />
             <Route
               path="/knowledge"
@@ -300,12 +228,20 @@ export function App() {
             />
             <Route path="/lens" element={<LensPage course={activeCourse} />} />
             <Route
+              path="/exam"
+              element={<ExamPrepPage course={activeCourse} />}
+            />
+            <Route
               path="/study"
               element={<StudyPage course={activeCourse} />}
             />
             <Route
               path="/practice"
-              element={<StudyPage course={activeCourse} mode="practice" />}
+              element={<PracticePage course={activeCourse} />}
+            />
+            <Route
+              path="/assignments"
+              element={<Navigate replace to="/materials" />}
             />
             <Route
               path="/live"

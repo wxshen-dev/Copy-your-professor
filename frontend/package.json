@@ -1,5 +1,5 @@
 {
-  "name": "frontend",
+  "name": "courselens-frontend",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -12,6 +12,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "playwright-core": "^1.66.0",
     "prettier": "^3.10.2",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"

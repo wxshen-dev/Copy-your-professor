@@ -55,6 +55,8 @@ async function requestMicrophone(): Promise<MediaStream> {
   }
 }
 
+const showFixtures = import.meta.env.VITE_SHOW_FIXTURES === "true";
+
 export function LiveClassroomPage({ course }: { course: Course | null }) {
   const [session, setSession] = useState<Lecture | null>(null);
   const [history, setHistory] = useState<Lecture[]>([]);
@@ -108,8 +110,11 @@ export function LiveClassroomPage({ course }: { course: Course | null }) {
     ])
       .then(([page, status, model]) => {
         if (!live) return;
-        setHistory(page.items);
-        setSession(page.items[0] ?? null);
+        const visible = showFixtures
+          ? page.items
+          : page.items.filter((item) => item.origin !== "fixture");
+        setHistory(visible);
+        setSession(visible[0] ?? null);
         setInference(status);
         setGraph(model);
         setReviewConcept(String(model.nodes[0]?.id ?? ""));
@@ -470,14 +475,10 @@ export function LiveClassroomPage({ course }: { course: Course | null }) {
     <>
       <div className="page-heading">
         <div>
-          <div className="eyebrow">
-            {course?.code || "COURSE"} / LIVE CLASSROOM
+          <div className="eyebrow" title={course?.name}>
+            {course?.code || course?.name}
           </div>
-          <h1>Classroom</h1>
-          <p>
-            Follow the lecture in real time. Capture what matters for the course
-            model.
-          </p>
+          <h1>Live Classroom</h1>
         </div>
         <div className="live-heading-actions">
           <button onClick={() => setFocusMode((value) => !value)}>
@@ -527,11 +528,10 @@ export function LiveClassroomPage({ course }: { course: Course | null }) {
       ) : (
         <>
           <div className="learning-notice">
-            Microphone audio stays local and is not retained. Captions use local
-            ASR. Speaker numbers are automatic estimates within this session and
-            do not identify a professor or student. Codex/Claude receives text
-            only after you explicitly enable cloud inference and request an
-            answer. Real-time translation is not configured.
+            Audio stays on this device and isn't retained. Speaker labels are
+            estimates.
+            {mode === "discussion_support" &&
+              " Requesting an answer sends text to your chosen provider."}
           </div>
           {error && (
             <div className="error-banner" role="alert">
@@ -574,19 +574,21 @@ export function LiveClassroomPage({ course }: { course: Course | null }) {
                 </select>
               </label>
             )}
-            <label>
-              Input
-              <select
-                disabled={!!session && session.status !== "ended"}
-                value={origin}
-                onChange={(event) =>
-                  setOrigin(event.target.value as Lecture["origin"])
-                }
-              >
-                <option value="microphone">Local microphone</option>
-                <option value="fixture">Labeled fixture text</option>
-              </select>
-            </label>
+            {showFixtures && (
+              <label>
+                Input
+                <select
+                  disabled={!!session && session.status !== "ended"}
+                  value={origin}
+                  onChange={(event) =>
+                    setOrigin(event.target.value as Lecture["origin"])
+                  }
+                >
+                  <option value="microphone">Local microphone</option>
+                  <option value="fixture">Labeled fixture text</option>
+                </select>
+              </label>
+            )}
           </div>
           {(!session || session.status === "ended") && (
             <label className="live-permission">
@@ -595,8 +597,9 @@ export function LiveClassroomPage({ course }: { course: Course | null }) {
                 checked={permission}
                 onChange={(event) => setPermission(event.target.checked)}
               />
-              I confirm this audio or typed transcript is permitted for this
-              session.
+              {origin === "fixture"
+                ? "I have permission to use this test transcript."
+                : "I have permission to transcribe this session."}
             </label>
           )}
           {history.length > 1 && (
@@ -706,202 +709,213 @@ export function LiveClassroomPage({ course }: { course: Course | null }) {
                     )}
                 </footer>
               </section>
-              <section className="panel live-candidates">
-                <header>
-                  <h2>Capture candidates</h2>
-                </header>
-                <div>
-                  <span>Discussion questions</span>
-                  <strong>{questions.length}</strong>
-                </div>
-                <div>
-                  <span>Pinned for review</span>
-                  <strong>
-                    {questions.filter((item) => item.pinned).length}
-                  </strong>
-                </div>
-                <p>
-                  Only finalized transcript is saved. Suggestions require
-                  individual source review after class.
-                </p>
-              </section>
-            </div>
-            <div className="live-column">
-              <section className="panel live-assistant">
-                <header>
-                  <h2>Discussion assistant</h2>
-                  <span>
-                    {session?.mode === "discussion_support"
-                      ? session.provider
-                      : "Captions only"}
-                  </span>
-                </header>
-                {session?.mode === "captions_only" ? (
-                  <div className="live-empty">
-                    Captions-only mode: question and answer suggestions are
-                    disabled.
+              {questions.length > 0 && (
+                <section className="panel live-candidates">
+                  <header>
+                    <h2>Capture candidates</h2>
+                  </header>
+                  <div>
+                    <span>Discussion questions</span>
+                    <strong>{questions.length}</strong>
                   </div>
-                ) : selectedQuestion ? (
-                  <div className="live-answer">
-                    <div className="eyebrow">WHAT IS BEING ASKED?</div>
-                    <div className="live-question">
-                      {selectedQuestion.question_text}
-                    </div>
-                    <div className="eyebrow">SUGGESTED ENGLISH RESPONSE</div>
-                    {selectedQuestion.answer_en ? (
-                      <div className="live-answer-text">
-                        {selectedQuestion.answer_en}
-                      </div>
-                    ) : (
-                      <div className="live-answer-wait">
-                        {selectedQuestion.status === "failed"
-                          ? selectedQuestion.error
-                          : "A finalized question was detected. No model answer has been requested."}
-                      </div>
-                    )}
-                    <div className="live-actions">
-                      <button
-                        onClick={() => setShowReasoning((value) => !value)}
-                        disabled={!selectedQuestion.explanation_zh}
-                      >
-                        {showReasoning ? "Hide reasoning" : "Why this answer?"}
-                      </button>
-                      <button onClick={() => void togglePin(selectedQuestion)}>
-                        {selectedQuestion.pinned
-                          ? "Pinned to notes"
-                          : "Pin question"}
-                      </button>
-                      {selectedQuestion.status !== "answered" && (
-                        <button
-                          disabled={busy || !inference?.cloud_llm_enabled}
-                          onClick={() => void getAnswer(selectedQuestion)}
-                        >
-                          Request answer
-                        </button>
+                  <div>
+                    <span>Pinned for review</span>
+                    <strong>
+                      {questions.filter((item) => item.pinned).length}
+                    </strong>
+                  </div>
+                  <p>
+                    Only finalized transcript is saved. Suggestions require
+                    individual source review after class.
+                  </p>
+                </section>
+              )}
+            </div>
+            {session &&
+              (session.mode === "discussion_support" ||
+                session.status === "ended") && (
+                <div className="live-column">
+                  {session.mode === "discussion_support" && (
+                    <section className="panel live-assistant">
+                      <header>
+                        <h2>Discussion assistant</h2>
+                        <span>{session.provider}</span>
+                      </header>
+                      {selectedQuestion ? (
+                        <div className="live-answer">
+                          <div className="eyebrow">WHAT IS BEING ASKED?</div>
+                          <div className="live-question">
+                            {selectedQuestion.question_text}
+                          </div>
+                          <div className="eyebrow">
+                            SUGGESTED ENGLISH RESPONSE
+                          </div>
+                          {selectedQuestion.answer_en ? (
+                            <div className="live-answer-text">
+                              {selectedQuestion.answer_en}
+                            </div>
+                          ) : (
+                            <div className="live-answer-wait">
+                              {selectedQuestion.status === "failed"
+                                ? selectedQuestion.error
+                                : "A finalized question was detected. No model answer has been requested."}
+                            </div>
+                          )}
+                          <div className="live-actions">
+                            <button
+                              onClick={() =>
+                                setShowReasoning((value) => !value)
+                              }
+                              disabled={!selectedQuestion.explanation_zh}
+                            >
+                              {showReasoning
+                                ? "Hide reasoning"
+                                : "Why this answer?"}
+                            </button>
+                            <button
+                              onClick={() => void togglePin(selectedQuestion)}
+                            >
+                              {selectedQuestion.pinned
+                                ? "Pinned to notes"
+                                : "Pin question"}
+                            </button>
+                            {selectedQuestion.status !== "answered" && (
+                              <button
+                                disabled={busy || !inference?.cloud_llm_enabled}
+                                onClick={() => void getAnswer(selectedQuestion)}
+                              >
+                                Request answer
+                              </button>
+                            )}
+                          </div>
+                          {showReasoning && selectedQuestion.explanation_zh && (
+                            <p>{selectedQuestion.explanation_zh}</p>
+                          )}
+                          <small>
+                            {selectedQuestion.evidence_status ||
+                              "No evidence grade or professor quotation inferred."}
+                          </small>
+                        </div>
+                      ) : (
+                        <div className="live-empty">
+                          {session.status === "running"
+                            ? "Listening for a complete discussion question…"
+                            : "No discussion question selected."}
+                        </div>
                       )}
-                    </div>
-                    {showReasoning && selectedQuestion.explanation_zh && (
-                      <p>{selectedQuestion.explanation_zh}</p>
-                    )}
-                    <small>
-                      {selectedQuestion.evidence_status ||
-                        "No evidence grade or professor quotation inferred."}
-                    </small>
-                  </div>
-                ) : (
-                  <div className="live-empty">
-                    Listening for a complete discussion question…
-                  </div>
-                )}
-              </section>
-              <section className="panel live-after">
-                <header>
-                  <h2>After class</h2>
-                </header>
-                <p>
-                  {session?.status === "ended"
-                    ? "Finalized transcript remains saved for review. No professor claim has been created automatically."
-                    : "Finalized transcript segments can become evidence candidates after individual review."}
-                </p>
-                <p>
-                  AI suggestions are never professor statements. Local ASR may
-                  mishear course terminology.
-                </p>
-                {session?.status === "ended" && segments.length > 0 && (
-                  <form
-                    className="live-review"
-                    onSubmit={(event) => void queueReview(event)}
-                  >
-                    <h3>Queue a transcript excerpt for review</h3>
-                    <label>
-                      Finalized excerpt
-                      <select
-                        required
-                        value={reviewSegment}
-                        onChange={(event) =>
-                          setReviewSegment(event.target.value)
-                        }
-                      >
-                        <option value="">Choose an excerpt</option>
-                        {segments.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {clock(item.start_ms)} · {item.text.slice(0, 90)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Related concept
-                      <select
-                        required
-                        value={reviewConcept}
-                        onChange={(event) =>
-                          setReviewConcept(event.target.value)
-                        }
-                      >
-                        <option value="">Choose a concept</option>
-                        {graph?.nodes.map((node) => (
-                          <option key={node.id} value={node.id}>
-                            {node.title}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Interpretation type
-                      <select
-                        value={reviewType}
-                        onChange={(event) =>
-                          setReviewType(
-                            event.target
-                              .value as ProfessorSignal["signal_type"],
-                          )
-                        }
-                      >
-                        <option value="lecture_emphasis">
-                          Lecture emphasis
-                        </option>
-                        <option value="reasoning_pattern">
-                          Reasoning pattern
-                        </option>
-                        <option value="answer_expectation">
-                          Answer expectation
-                        </option>
-                        <option value="exam_related">Exam related</option>
-                        <option value="reading_based">Reading based</option>
-                      </select>
-                    </label>
-                    <label>
-                      Short title
-                      <input
-                        required
-                        maxLength={240}
-                        value={reviewTitle}
-                        onChange={(event) => setReviewTitle(event.target.value)}
-                      />
-                    </label>
-                    <label>
-                      Why this excerpt matters
-                      <textarea
-                        required
-                        maxLength={5000}
-                        rows={3}
-                        value={reviewRationale}
-                        onChange={(event) =>
-                          setReviewRationale(event.target.value)
-                        }
-                      />
-                    </label>
-                    <button disabled={busy || !reviewSegment || !reviewConcept}>
-                      Queue E0 candidate
-                    </button>
-                  </form>
-                )}
-                {session?.status === "ended" && (
-                  <Link to="/lens">Open Professor Lens</Link>
-                )}
-              </section>
-            </div>
+                    </section>
+                  )}
+                  {session.status === "ended" && (
+                    <section className="panel live-after">
+                      <header>
+                        <h2>After class</h2>
+                      </header>
+                      <p>
+                        Review the transcript against the lecture before using
+                        it as evidence.
+                      </p>
+                      {segments.length > 0 && (
+                        <form
+                          className="live-review"
+                          onSubmit={(event) => void queueReview(event)}
+                        >
+                          <h3>Queue a transcript excerpt for review</h3>
+                          <label>
+                            Finalized excerpt
+                            <select
+                              required
+                              value={reviewSegment}
+                              onChange={(event) =>
+                                setReviewSegment(event.target.value)
+                              }
+                            >
+                              <option value="">Choose an excerpt</option>
+                              {segments.map((item) => (
+                                <option key={item.id} value={item.id}>
+                                  {clock(item.start_ms)} ·{" "}
+                                  {item.text.slice(0, 90)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Related concept
+                            <select
+                              required
+                              value={reviewConcept}
+                              onChange={(event) =>
+                                setReviewConcept(event.target.value)
+                              }
+                            >
+                              <option value="">Choose a concept</option>
+                              {graph?.nodes.map((node) => (
+                                <option key={node.id} value={node.id}>
+                                  {node.title}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Interpretation type
+                            <select
+                              value={reviewType}
+                              onChange={(event) =>
+                                setReviewType(
+                                  event.target
+                                    .value as ProfessorSignal["signal_type"],
+                                )
+                              }
+                            >
+                              <option value="lecture_emphasis">
+                                Lecture emphasis
+                              </option>
+                              <option value="reasoning_pattern">
+                                Reasoning pattern
+                              </option>
+                              <option value="answer_expectation">
+                                Answer expectation
+                              </option>
+                              <option value="exam_related">Exam related</option>
+                              <option value="reading_based">
+                                Reading based
+                              </option>
+                            </select>
+                          </label>
+                          <label>
+                            Short title
+                            <input
+                              required
+                              maxLength={240}
+                              value={reviewTitle}
+                              onChange={(event) =>
+                                setReviewTitle(event.target.value)
+                              }
+                            />
+                          </label>
+                          <label>
+                            Why this excerpt matters
+                            <textarea
+                              required
+                              maxLength={5000}
+                              rows={3}
+                              value={reviewRationale}
+                              onChange={(event) =>
+                                setReviewRationale(event.target.value)
+                              }
+                            />
+                          </label>
+                          <button
+                            disabled={busy || !reviewSegment || !reviewConcept}
+                          >
+                            Queue E0 candidate
+                          </button>
+                        </form>
+                      )}
+                      <Link to="/lens">Open Professor Lens</Link>
+                    </section>
+                  )}
+                </div>
+              )}
           </div>
         </>
       )}

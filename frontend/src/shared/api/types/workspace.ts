@@ -14,13 +14,6 @@ export type CoursePage = {
   offset: number;
 };
 
-export type Preferences = {
-  tutor_language: "zh" | "en";
-  practice_language: "zh" | "en";
-  daily_budget_minutes: number;
-  classroom_mode: "off" | "captions_only";
-};
-
 export type ProviderResult = {
   provider: string;
   executable_found: boolean;
@@ -49,4 +42,44 @@ export type TodayTasks = {
   items: StudyTask[];
   completed_recently: StudyTask[];
   total: number;
+  planned_items: TodayPlanItem[];
+  planned_total: number;
+  focus_exam: {
+    id: number;
+    title: string;
+    due_at: string | null;
+    rules_source: string | null;
+  } | null;
+  signals: {
+    id: number;
+    title: string;
+    rationale: string;
+    evidence_level: "E0" | "E1" | "E2" | "E3";
+    verification: string;
+  }[];
+  classroom: {
+    id: number;
+    status: "running" | "paused" | "ended";
+    mode: string;
+    origin: string;
+    started_at: string;
+    duration_ms: number | null;
+  } | null;
+};
+
+export type TodayPlanItem = {
+  id: number;
+  assessment_id: number;
+  exam_title: string;
+  due_at: string | null;
+  course_id: number;
+  course_name: string;
+  course_code: string | null;
+  concept_id: number;
+  title: string;
+  task_kind: "confirm_scope" | "diagnostic" | "review";
+  estimated_minutes: number;
+  reason: string;
+  status: "pending" | "completed" | "skipped";
+  position: number;
 };

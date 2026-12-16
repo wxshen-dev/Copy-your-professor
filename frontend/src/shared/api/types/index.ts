@@ -1,7 +1,13 @@
 export type * from "./workspace";
 export type * from "./learning";
+export type * from "./library";
+export type * from "./categories";
 export type * from "./knowledge";
 export type * from "./lens";
 export type * from "./candidates";
 export type * from "./live";
 export type * from "./canvas";
+export type * from "./exam";
+export type * from "./practice";
+export type * from "./study";
+export type * from "./mock_exam";

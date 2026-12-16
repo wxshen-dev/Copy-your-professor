@@ -21,6 +21,7 @@ export type CanvasPreview = {
 };
 
 export type CanvasSync = {
+  sync_failed: boolean;
   run_id: number;
   status: string;
   resource_count: number;
@@ -30,44 +31,15 @@ export type CanvasSync = {
   scope: string;
 };
 
-export type CanvasResource = {
-  id: number;
-  resource_type: string;
-  title: string;
-  status: string;
-  html_url: string | null;
-  error: string | null;
-  material_id: number | null;
-  modules: string[];
-};
-
-export type CanvasResourcePage = {
-  items: CanvasResource[];
-  total: number;
-  limit: number;
-  offset: number;
-};
-
 export type CanvasSummary = {
   linked: boolean;
   external_course_id: number | null;
   last_sync: {
+    error: string | null;
+    sync_failed: boolean;
     status: string;
     created_at: string;
     resource_count: number;
     attention_count: number;
   } | null;
-};
-
-export type CanvasModule = { id: number; title: string; position: number };
-
-export type CanvasModuleItem = {
-  id: number;
-  title: string;
-  item_type: string;
-  position: number;
-  html_url: string | null;
-  locked: boolean;
-  status: string;
-  material_id: number | null;
 };

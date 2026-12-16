@@ -1,28 +1,5 @@
-import type { ReactNode } from "react";
 import { Link } from "react-router";
-
-export function Heading({
-  eyebrow,
-  title,
-  subtitle,
-  action,
-}: {
-  eyebrow: string;
-  title: string;
-  subtitle: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="page-heading">
-      <div>
-        <div className="eyebrow">{eyebrow}</div>
-        <h1>{title}</h1>
-        <p>{subtitle}</p>
-      </div>
-      {action}
-    </div>
-  );
-}
+export { PageHeading as Heading } from "../../shared/ui/PageHeading";
 
 export function CourseNeeded() {
   return (
@@ -36,10 +13,4 @@ export function CourseNeeded() {
   );
 }
 
-export function Locator({ kind, index }: { kind: string; index: number }) {
-  return (
-    <span className="source-locator">
-      {kind === "pdf_page" ? `PDF viewer page ${index}` : `Paragraph ${index}`}
-    </span>
-  );
-}
+export { Locator } from "../../shared/ui/Locator";

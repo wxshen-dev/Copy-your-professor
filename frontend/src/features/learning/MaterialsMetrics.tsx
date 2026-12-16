@@ -1,43 +1,59 @@
-import type { CanvasSummary } from "../../shared/api";
+import type { LibraryPage, CanvasSummary } from "../../shared/api";
 
 export function MaterialsMetrics({
-  ready,
-  attention,
-  canvasSummary,
+  page,
+  summary,
+  work,
 }: {
-  ready: number;
-  attention: number;
-  canvasSummary: CanvasSummary | null;
+  work: boolean;
+  page: LibraryPage | null;
+  summary: CanvasSummary | null;
 }) {
+  const last = summary?.last_sync;
+  if (!page) return <span>Loading materials…</span>;
+  const total = work ? page.work_count : page.total;
+  const count = (
+    <span className="library-count" aria-live="polite" aria-atomic="true">
+      {page.matched === total ? total : `${page.matched} of ${total}`}{" "}
+      {work
+        ? total === 1
+          ? "activity"
+          : "activities"
+        : total === 1
+          ? "item"
+          : "items"}
+    </span>
+  );
+  if (!summary?.linked) return <div className="library-sync">{count}</div>;
+  const checked = page.work_checked_at
+    ? "Checked " +
+      new Date(page.work_checked_at).toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZoneName: "short",
+      })
+    : null;
+  const syncedAt = last && new Date(last.created_at);
+  const date = syncedAt?.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year:
+      syncedAt.getFullYear() === new Date().getFullYear()
+        ? undefined
+        : "numeric",
+  });
   return (
-    <div className="materials-metrics">
-      <div className="panel">
-        <small>Ready</small>
-        <strong>{ready}</strong>
-        <span>Parsed and searchable</span>
-      </div>
-      <div className="panel">
-        <small>Needs attention</small>
-        <strong>
-          {attention + (canvasSummary?.last_sync?.attention_count ?? 0)}
-        </strong>
-        <span>Extraction or access needs review</span>
-      </div>
-      <div className="panel">
-        <small>Last sync</small>
-        <strong>
-          {canvasSummary?.last_sync
-            ? new Date(canvasSummary.last_sync.created_at).toLocaleDateString()
-            : canvasSummary?.linked
-              ? "Not run"
-              : "Not connected"}
-        </strong>
-        <span>
-          {canvasSummary?.last_sync
-            ? `${canvasSummary.last_sync.status === "completed" ? "Complete" : canvasSummary.last_sync.status === "partial" ? "Partial" : "Metadata only"} · ${canvasSummary.last_sync.resource_count} resources`
-            : "Local sources are available now"}
-        </span>
-      </div>
+    <div className="library-sync">
+      {count}
+      {work ? (
+        <span>· {checked ?? "Submissions not checked"}</span>
+      ) : !last ? (
+        <span>· Canvas not synced</span>
+      ) : (
+        <span>· Last sync {date}</span>
+      )}
     </div>
   );
 }

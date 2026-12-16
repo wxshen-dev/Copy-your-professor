@@ -1,13 +1,13 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import {
   api,
   type CanvasCourse,
   type CanvasPreview,
   type CanvasStatus,
   type CanvasSync,
-  type Preferences,
   type ProviderResult,
 } from "../../shared/api";
+import { Link } from "react-router";
 import { PageHeading } from "../../shared/ui/PageHeading";
 
 export function SettingsPage({
@@ -15,7 +15,6 @@ export function SettingsPage({
 }: {
   onImported: (id: number) => Promise<void>;
 }) {
-  const [value, setValue] = useState<Preferences | null>(null);
   const [canvasStatus, setCanvasStatus] = useState<CanvasStatus | null>(null);
   const [canvasCourses, setCanvasCourses] = useState<CanvasCourse[]>([]);
   const [canvasPreview, setCanvasPreview] = useState<CanvasPreview | null>(
@@ -37,18 +36,20 @@ export function SettingsPage({
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     api
-      .settings()
-      .then(setValue)
-      .catch((issue) => setError((issue as Error).message));
-    api
       .canvasStatus()
       .then(setCanvasStatus)
       .catch((issue) => setCanvasError((issue as Error).message));
   }, []);
+  const resetCanvasSelection = () => {
+    setCanvasPreview(null);
+    setCanvasLocalCourse(null);
+    setCanvasSync(null);
+    setNotice("");
+  };
   const checkCanvas = async () => {
     setCanvasBusy(true);
     setCanvasError("");
-    setCanvasPreview(null);
+    resetCanvasSelection();
     try {
       const result = await api.canvasTest();
       setCanvasCourses(result.items);
@@ -61,6 +62,7 @@ export function SettingsPage({
     }
   };
   const previewCanvas = async (id: number) => {
+    resetCanvasSelection();
     setCanvasBusy(true);
     setCanvasError("");
     try {
@@ -92,6 +94,8 @@ export function SettingsPage({
   };
   const syncCanvas = async (retry = false) => {
     if (!canvasLocalCourse) return;
+    setNotice("");
+    setCanvasSync(null);
     setCanvasBusy(true);
     setCanvasError("");
     try {
@@ -100,25 +104,12 @@ export function SettingsPage({
           ? await api.canvasRetry(canvasLocalCourse, canvasSync.run_id)
           : await api.canvasSync(canvasLocalCourse),
       );
-    } catch (issue) {
-      setCanvasError((issue as Error).message);
+    } catch {
+      setCanvasError(
+        "Couldn’t sync materials. Check your Canvas connection and try again.",
+      );
     } finally {
       setCanvasBusy(false);
-    }
-  };
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!value) return;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      setValue(await api.saveSettings(value));
-      setNotice("Preferences saved to PostgreSQL.");
-    } catch (issue) {
-      setError((issue as Error).message);
-    } finally {
-      setBusy(false);
     }
   };
   const check = async () => {
@@ -135,17 +126,7 @@ export function SettingsPage({
   };
   return (
     <>
-      <PageHeading
-        eyebrow="WORKSPACE / CONFIGURATION"
-        title="Settings"
-        subtitle="Personal, local-first workspace configuration."
-      />
-      <div className="notice">
-        Canvas uses read-only requests. Configure the HTTPS origin and token in
-        the backend's local environment; credentials are never entered or
-        displayed in this browser. No real account has been connected in
-        development.
-      </div>
+      <PageHeading title="Settings" />
       {error && (
         <div className="error-banner" role="alert">
           {error}
@@ -159,9 +140,8 @@ export function SettingsPage({
       <div className="settings-grid">
         <div>
           <section className="panel settings-panel">
-            <h3>Canvas connection</h3>
             <div className="status-row">
-              <span>Connection status</span>
+              <h3>Canvas connection</h3>
               <span className="tag">
                 {canvasVerified
                   ? "Verified this session"
@@ -170,106 +150,113 @@ export function SettingsPage({
                     : "Not configured"}
               </span>
             </div>
-            {canvasStatus?.base_url && <p>Origin: {canvasStatus.base_url}</p>}
-            <p>
-              Canvas access is limited to student-readable resources. A
-              configured token is tested only when you choose to connect.
-            </p>
+            {canvasStatus?.base_url && <p>{canvasStatus.base_url}</p>}
             <button
+              className="primary"
               disabled={!canvasStatus?.configured || canvasBusy}
               onClick={() => void checkCanvas()}
             >
-              {canvasBusy ? "Checking…" : "Test read-only connection"}
+              Test read-only connection
             </button>
+            {canvasBusy && <p role="status">Checking Canvas…</p>}
             {canvasError && (
               <p className="form-error" role="alert">
                 {canvasError}
               </p>
             )}
           </section>
-          <section className="panel settings-panel">
-            <h3>Choose courses to sync</h3>
-            {canvasVerified ? (
-              canvasCourses.length ? (
-                canvasCourses.map((course) => (
-                  <div className="canvas-course" key={course.id}>
-                    <strong>{course.course_code || course.name}</strong>
-                    <span>{course.name}</span>
-                    <button
-                      disabled={canvasBusy}
-                      onClick={() => void previewCanvas(course.id)}
-                    >
-                      Preview modules
-                    </button>
-                  </div>
-                ))
+          {canvasVerified && (
+            <section className="panel settings-panel">
+              <h3>Choose a course</h3>
+              {canvasCourses.length ? (
+                <div className="canvas-choices">
+                  {canvasCourses.map((course) => (
+                    <div className="canvas-course" key={course.id}>
+                      <div>
+                        <strong>{course.name}</strong>
+                        {course.course_code &&
+                          course.course_code !== course.name && (
+                            <span>{course.course_code}</span>
+                          )}
+                      </div>
+                      <button
+                        disabled={canvasBusy}
+                        onClick={() => void previewCanvas(course.id)}
+                      >
+                        Preview modules
+                      </button>
+                    </div>
+                  ))}
+                </div>
               ) : (
                 <p>No accessible student courses were returned.</p>
-              )
-            ) : (
-              <p>
-                Verify the connection to list accessible courses. Preview is
-                read only and does not import data.
-              </p>
-            )}
-            {canvasPreview && (
-              <div className="canvas-preview">
-                <h4>Preview · {canvasPreview.modules.length} modules</h4>
-                {canvasPreview.modules.map((module) => (
-                  <div key={module.id}>
-                    <strong>{module.name}</strong>
-                    <span>{module.items.length} items</span>
-                    {module.items.map((item) => (
-                      <small key={item.id}>
-                        {item.type}: {item.title}
-                      </small>
-                    ))}
-                  </div>
-                ))}
+              )}
+              {canvasPreview && (
+                <div className="canvas-preview">
+                  <h4>Preview · {canvasPreview.modules.length} modules</h4>
+                  <p>
+                    {
+                      canvasCourses.find(
+                        (c) => c.id === canvasPreview.external_course_id,
+                      )?.name
+                    }
+                  </p>
+                  {canvasPreview.modules.map((module) => (
+                    <div key={module.id}>
+                      <strong>{module.name}</strong>
+                      <span>{module.items.length} items</span>
+                      {module.items.map((item) => (
+                        <small key={item.id}>
+                          {item.type}: {item.title}
+                        </small>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {canvasPreview && !canvasLocalCourse && (
                 <button
                   disabled={canvasBusy}
                   onClick={() => void importCanvas()}
                 >
                   Add this course locally
                 </button>
-              </div>
-            )}
-            {canvasLocalCourse && (
-              <div className="canvas-sync-actions">
-                <p>
-                  Linked local course #{canvasLocalCourse}. Sync imports
-                  authorized PDF/TXT files and readable Canvas text; unsupported
-                  media remains discoverable in Materials.
-                </p>
-                <button disabled={canvasBusy} onClick={() => void syncCanvas()}>
-                  Sync sources
-                </button>
-                {canvasSync?.status === "partial" && (
-                  <button
-                    disabled={canvasBusy}
-                    onClick={() => void syncCanvas(true)}
-                  >
-                    Retry failed sources
-                  </button>
-                )}
-                {canvasSync && (
-                  <p role="status">
-                    Run #{canvasSync.run_id}: {canvasSync.status}.{" "}
-                    {canvasSync.resource_count} resources discovered;{" "}
-                    {canvasSync.ready_count} ready; {canvasSync.attention_count}{" "}
-                    need attention. {canvasSync.errors.join("; ")}
-                  </p>
-                )}
-              </div>
-            )}
-          </section>
+              )}
+              {canvasLocalCourse && (
+                <div className="canvas-sync-actions">
+                  {!canvasSync && (
+                    <p>
+                      Sync materials and submission status. Your submitted files
+                      stay in Canvas.
+                    </p>
+                  )}
+                  {canvasSync && !canvasSync.sync_failed ? (
+                    <p role="status">
+                      {canvasSync.resource_count} course items checked.{" "}
+                      <Link to="/materials">Open Materials</Link>
+                    </p>
+                  ) : (
+                    <button
+                      disabled={canvasBusy}
+                      onClick={() => void syncCanvas(!!canvasSync?.sync_failed)}
+                    >
+                      {canvasSync?.sync_failed ? "Retry sync" : "Sync sources"}
+                    </button>
+                  )}
+                  {canvasSync?.sync_failed && (
+                    <p role="alert">Canvas couldn’t finish syncing.</p>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
         </div>
         <div>
           <section className="panel settings-panel">
-            <h3>AI and transcription</h3>
-            <label>
-              LLM provider
+            <h3>Local AI tools</h3>
+            <div className="tool-check">
               <select
+                aria-label="Tool to check"
                 value={provider}
                 onChange={(event) => {
                   setProvider(event.target.value);
@@ -278,14 +265,11 @@ export function SettingsPage({
               >
                 <option value="codex_cli">Codex CLI</option>
                 <option value="claude_cli">Claude CLI</option>
-                <option value="openai_compatible_api">
-                  OpenAI-compatible API
-                </option>
               </select>
-            </label>
-            <button disabled={busy} onClick={() => void check()}>
-              Check local availability
-            </button>
+              <button disabled={busy} onClick={() => void check()}>
+                Check local availability
+              </button>
+            </div>
             {providerResult && (
               <p className="check-result" role="status">
                 {providerResult.detail} Inference has not been verified.
@@ -294,71 +278,6 @@ export function SettingsPage({
             <p className="muted">
               This check never calls a model or sends course data to a provider.
             </p>
-            <div className="status-row">
-              <span>Transcription</span>
-              <span className="tag">Not configured</span>
-            </div>
-          </section>
-          <section className="panel settings-panel">
-            <h3>Study preferences</h3>
-            {value ? (
-              <form onSubmit={(event) => void save(event)}>
-                <label>
-                  Tutor language
-                  <select
-                    value={value.tutor_language}
-                    onChange={(event) =>
-                      setValue({
-                        ...value,
-                        tutor_language: event.target
-                          .value as Preferences["tutor_language"],
-                      })
-                    }
-                  >
-                    <option value="zh">
-                      Chinese explanation + English terms
-                    </option>
-                    <option value="en">English</option>
-                  </select>
-                </label>
-                <label>
-                  Practice language
-                  <select
-                    value={value.practice_language}
-                    onChange={(event) =>
-                      setValue({
-                        ...value,
-                        practice_language: event.target
-                          .value as Preferences["practice_language"],
-                      })
-                    }
-                  >
-                    <option value="en">English</option>
-                    <option value="zh">Chinese</option>
-                  </select>
-                </label>
-                <label>
-                  Default daily study budget (minutes)
-                  <input
-                    type="number"
-                    min="15"
-                    max="1440"
-                    value={value.daily_budget_minutes}
-                    onChange={(event) =>
-                      setValue({
-                        ...value,
-                        daily_budget_minutes: Number(event.target.value),
-                      })
-                    }
-                  />
-                </label>
-                <button className="primary" disabled={busy}>
-                  Save preferences
-                </button>
-              </form>
-            ) : (
-              <p>Loading preferences…</p>
-            )}
           </section>
           <section className="panel settings-panel">
             <h3>Data policy</h3>

@@ -1,0 +1,228 @@
+.practice-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.practice-layout .panel {
+  padding: 18px;
+  min-width: 0;
+}
+.practice-workspace h2,
+.practice-aside h2 {
+  font-size: 16px;
+  margin: 0 0 17px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.practice-route-picker,
+.practice-answer-label,
+.practice-mistake {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+}
+.practice-route-picker select,
+.practice-actions select,
+.practice-workspace textarea {
+  display: block;
+  width: 100%;
+  border: 1px solid #d9dfd6;
+  border-radius: 5px;
+  background: #fffefa;
+  padding: 11px;
+  color: var(--ink);
+  font: inherit;
+}
+.practice-route-picker select {
+  margin-top: 7px;
+}
+.practice-source-note {
+  font-size: 12px;
+  color: #8d6944;
+  margin: 11px 0;
+}
+.practice-kind {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  margin-top: 13px;
+}
+.practice-prompt {
+  font-size: 19px;
+  line-height: 1.55;
+  margin: 16px 0 19px;
+}
+.practice-answer-label {
+  margin-bottom: 7px;
+}
+.practice-workspace textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+.practice-actions {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+  flex-wrap: wrap;
+  margin-top: 13px;
+}
+.practice-actions label {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.practice-actions select {
+  margin-top: 4px;
+  min-width: 135px;
+}
+.practice-actions button,
+.practice-review-actions button {
+  min-height: 35px;
+}
+.practice-rubric {
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.practice-rubric .learning-notice {
+  margin: 0 0 15px;
+}
+.practice-rubric h3 {
+  font-size: 14px;
+}
+.practice-step {
+  display: flex;
+  gap: 11px;
+  padding: 13px 3px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.practice-step input {
+  align-self: start;
+}
+.practice-step span,
+.practice-step small,
+.practice-step a {
+  display: block;
+}
+.practice-step small {
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 4px 0;
+}
+.practice-step a {
+  color: var(--green);
+}
+.practice-mistake {
+  margin: 15px 0;
+}
+.practice-mistake textarea {
+  margin-top: 7px;
+}
+.practice-review-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+.practice-history-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.practice-history-row span {
+  min-width: 0;
+}
+.practice-history-row strong,
+.practice-history-row small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.practice-history-row small,
+.practice-aside li,
+.practice-aside p {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.practice-history-row small {
+  margin-top: 4px;
+}
+.practice-aside {
+  display: grid;
+  gap: 14px;
+}
+.practice-aside ol {
+  padding-left: 17px;
+  font-size: 12px;
+}
+.practice-empty {
+  padding: 18px 0;
+}
+.practice-author > p,
+.practice-author small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.practice-author form {
+  border-top: 1px solid var(--border);
+  margin-top: 14px;
+  padding-top: 10px;
+}
+.practice-author label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  margin: 12px 0;
+}
+.practice-author input,
+.practice-author select,
+.practice-author textarea {
+  display: block;
+  width: 100%;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 9px;
+  margin-top: 5px;
+  color: var(--ink);
+  font: inherit;
+}
+.practice-author h3 {
+  font-size: 13px;
+}
+.practice-author-criterion {
+  border-top: 1px solid var(--border);
+  padding: 5px 0 13px;
+}
+.practice-author-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+@media (max-width: 1100px) {
+  .practice-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .practice-layout .panel {
+    padding: 14px;
+  }
+  .practice-prompt {
+    font-size: 17px;
+  }
+  .practice-actions {
+    align-items: stretch;
+  }
+  .practice-actions label,
+  .practice-actions button {
+    width: 100%;
+  }
+}
