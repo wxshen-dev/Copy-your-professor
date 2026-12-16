@@ -1,12 +1,26 @@
-# Copy Your Professor — DESIGN.md (v0.5; UI baseline v0.4)
+# CourseLens — DESIGN.md (v0.5)
 
 **Status:** design proposal, pending owner approval.  
-**Product:** local, single-user academic workspace for professor-aligned assessment preparation.  
+**CourseLens** is a local AI study assistant. It brings Canvas materials and local files together, shows students what to do each week, and connects review to the instructor’s priorities and assessment criteria. Use “CourseLens” and “AI Study Assistant” with the book and magnifier mark in the app shell. Historical reference filenames and screenshots keep their original names.
 **Visual direction:** *The Academic Workbench* — a calm, practical, evidence-led desktop tool.  
 **Repository rules:** `AGENTS.md` is the durable product and engineering contract. PostgreSQL is the approved database. Keep queries bounded and batched; no N+1 or per-card fetch fan-out. See AGENTS.md for performance and implementation acceptance. UI remains the v0.4 baseline.
 
 **Reference implementation:** `Copy_Your_Professor_Prototype_v0.4.html` (interactive HTML, no live integrations).  
 **Knowledge reference:** `IST501A_Final_Concept_Map_v4.html` (user-provided; imported analysis, original sources not independently checked).
+
+### Materials organization update
+
+By purpose offers seven stable groups. Pin Syllabus first, dimmed with a zero count when empty. Show Assignments, Exams & quizzes, Readings & resources, Class & discussion, Announcements and Course info when they have results. Each source appears once. Respect explicit group choices. By default Syllabus includes the Canvas syllabus page and files directly linked by that page in this course. A mention alone does not establish a syllabus link.
+
+Open a single branch inside the bounded directory. Indent the course's subcategories immediately below their parent and before its next sibling. Show counts in the same column and indicate expansion with a rotating chevron. Offer expansion only for two or more saved subcategories with results. In an open branch, show sources with only a primary group under their actual activity or source, such as Discussions or Course files. Each item has one place and the counts add up to the parent. Preserve all saved categories and review states. On desktop the parent selects the full group. On smaller screens its first link opens the whole group. Keep the material list and reader separate. An automatic subcategory can span groups when different activities share the same purpose.
+
+The directory works before any model run. Use the saved choice first and otherwise group by source or activity. A browsing default never establishes an obligation. By module follows Canvas positions. Show inherited attachments inside the readable parent. In By purpose omit separate attachment rows when their primary purpose matches the parent. Keep originals accessible through search and file filters. Pair Canvas type with File format and Submission status with Deadline. For Submissions, keep status in the directory and limit filtering to Deadline and Submission method. Show only relevant controls. Keep search and deadline when switching views. Submissions distinguishes submission receipts, grades without receipts and activities with no online submission. All materials lists each visible source once. Only courses with confirmed page graphics offer an opt-in checkbox for those files. Hide them by default. Show Review suggestions and its count in the header only when decisions are pending. A proposal has no effect on grouping until accepted.
+
+Place This week first and remember the selected view per course. Use the local Monday–Sunday calendar week, independently of the rolling Next 7 days filter. Include dated Canvas activities and their undated module resources. Keep attachment links in the reader. An item’s module can establish relevance, never a deadline or a submission obligation.
+
+The toolbar offers By purpose, By module, Submissions and All materials as applicable. Keep the result count and last sync date together. Annotate unavailable links and images only where they occur in the original. Reserve a separate alert for operational sync failures. A restricted optional directory or a partial status alone does not warrant a warning. Leave processing totals and raw error codes out of this view. In Submissions show the last check time instead of the sync date. Import local files through Upload files, including plain text documents. Existing text sources remain readable. In Submissions offer Check submissions for a focused refresh. Offer Sync Canvas in the other views. Hide empty review and reset actions.
+
+Use the selected material's tag to change or lock its category. Keep the tag beside Canvas and any related discussion or quiz in one action row. Omit Saved page and manual fullscreen. Preserve citation return, local originals and attachment actions. Put Edit subcategories, Get AI suggestions and History & undo under By purpose → Manage. Keep proposed changes out of the library until reviewed. Show the current and proposed category, rationale and provenance. Keep the reviewer scrollable and paged, with batch selection scoped to the visible page. Show the disabled model state honestly and keep manual organization available.
 
 ## 1. Product principle
 
@@ -23,7 +37,7 @@ Design the system around a **course-specific Professor Lens**, not a universal p
 
 ## 2. Product structure and navigation
 
-Use a desktop-first app frame (not a landing page). A compact left rail remains stable; the course selector is explicit and all course-level queries are scoped to its ID. Display the active assessment when relevant. Use a separate full-width focus mode for live classroom.
+Use a desktop-first app frame (not a landing page). A compact left rail remains stable; Courses is the single course picker. The top bar displays the active course. Returning from a course choice made in Materials opens the new course’s library. Scope all course-level queries by course ID. Display the active assessment when relevant. Use a separate full-width focus mode for live classroom.
 
 | Group | Destination | Main job | Primary action |
 |---|---|---|---|
@@ -43,6 +57,8 @@ Use a desktop-first app frame (not a landing page). A compact left rail remains 
 Do not add separate pages for summaries, flashcards, quizzes, notes, discussions, sources, graphs, reports, or calendars unless they serve a real distinct job. Prefer tabs or panels inside these destinations.
 
 ## 3. Visual system
+
+**Project rule for large collections and long text.** Keep the workspace height stable. Only the single level of By purpose navigation links described above may expand inline. Browse course records through a bounded, searchable, paginated list and a separate reader or detail view. Navigate into a group in place and restore the previous position on return. This rule applies even when the prototype contains only a small sample. See [frontend acceptance](FRONTEND_ACCEPTANCE.md#2-non-negotiable-frontend-quality-rules).
 
 The design uses the restraint of professional research/document tools and task managers, not the aesthetics of an AI marketing site. Reference GitBook/Notion for reading, Linear for density and navigation, and research tools for evidence inspectors. Do not copy trademarks, proprietary artwork, or entire design systems.
 
@@ -65,6 +81,16 @@ Typography: Inter if available, then system sans; include a clear CJK sans fallb
 Layout: desktop sidebar ~225px, topbar ~59px, content padding 24–32px; 4/8px spacing base; 8px surface radius, 6px controls. Dense, scannable lists and consistent margins; whitespace follows tasks. Tables with clear row separators and keyboard-operable actions. Use a 1fr + inspector split for source-heavy work. At narrower widths, stack the inspector below main content; allow horizontal scroll only inside graph/tables, not the entire document. Focus mode hides global nav while retaining exit/pause/stop controls. Make keyboard focus visible. Respect reduced-motion settings. Do not rely on color alone.
 
 Prohibited defaults: gradients/glow/glassmorphism, huge dashboard statistic tiles without actionable meaning, excessive pills, generic purple AI accent, stock photography in workspace, decorative charts, vague AI marketing copy, repeated hero headings, empty visual cards, unnecessary animations, tiny type or content hidden by fixed panels. One main action per task area. Use plain-language microcopy.
+
+**Single-row layout is mandatory when content fits**
+
+Place related metadata and controls on a common horizontal axis. Use intrinsic field widths, normal type and small consistent gaps. Remove redundant labels and shared timestamps before considering a second line. Wrap only between meaningful units when the panel is genuinely too narrow. Keep long-form instructions in the reading pane. In Materials, show submission state, method, due time and receipt together. Show the latest status check once in the course header.
+
+**Mandatory selector geometry and motion**
+
+- Every vertical or horizontal scrolling selector must keep peer rows equal in height and horizontal tabs equal in width per breakpoint. Reserve space for icons, counts, metadata and controls. Hover, selection, bold text and focus must not shift siblings or resize the list. Clamp navigation names to one or two lines with an ellipsis. Preserve full names, search, accessible labels and a keyboard and touch path to the full name in details or an overlay. Never truncate underlying data or source bodies.
+- Reject acceptance without mixed shortest and longest real names, unbroken filenames, bilingual text, common prefixes and 10/100 rows. Measure row/tab sizes, alignment, overflow, scroll and focus after selection and return at 1440×900, 1024×768, 390×844 and the reported viewport.
+- Use shared motion tokens in `frontend/src/shared/ui/motion.css` for navigation, content changes, feedback, selectors and dialogs. Prefer a short slide or fade without delaying requests, typing, focus, live updates or direct manipulation. Honor reduced motion. Avoid per-row cascades, layout animation and transition-all.
 
 ## 4. Information hierarchy: professor-aligned model
 
@@ -103,6 +129,8 @@ Select assessment, show date/scope/format/allowed aids, source and unknowns. Tab
 Study: concept detail first, course-specific framing, original source (when imported), translation and English phrasing; teach reasoning and examples, not generic long summaries. Practice: answer before rubric; choose recall, concept comparison, case or multi-node route. Scoring must provide step-level evidence, missing reasoning and next action. Do not advance mastery from document views, AI-written assignments or one lucky multiple-choice answer. Keep attempt history and misconception records. Show instructor rubric separately from generated practice rubric. Prototype self-check is not AI grading. Full mock exam uses only confirmed or user-configured format; report coverage/gaps rather than guarantee a grade.
 
 ### Materials / Canvas
+Start with what the student needs to do. A Canvas assignment can be a reading, preparation, a class activity, a discussion, a quiz or a deliverable. Show the relevant action and date once. Keep grading and submission evidence independent. Leave routine non-scored readings free of grading labels. Keep mandatory zero-point work visible. Preserve the source wording for special instructions and show ambiguity when they conflict with Canvas settings. A recorded grade without submission evidence must have its own state. Keep access restrictions on the affected link even when a local copy of the assignment is readable.
+
 Course sync preview then authorized import. Keep Canvas module/week ordering; same file may appear in multiple modules, deduplicate bytes not metadata relationships. Show statuses: discovered, downloaded, processing, ready, needs access, failed. Link unavailable resources for manual import. Originals and extracted passages remain traceable; no fake pages/timestamps, no bypass of restricted access. Read-only Canvas integration. Preserve current course during sync, display changed items, no noisy progress spam.
 
 ### Assignments

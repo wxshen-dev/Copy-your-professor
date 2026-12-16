@@ -1,8 +1,10 @@
-# AGENTS.md — Copy Your Professor
+# AGENTS.md — CourseLens
 
 These are durable repository rules. Read this file before planning, implementing, reviewing, or refactoring. They take precedence over older design drafts and external skills. Follow the user's current task scope; propose changes to these rules rather than silently bypassing them.
 
 ## 1. Product principles
+
+- **Use CourseLens for work that requires judgment across scattered sources.** Prioritize finding, connecting and organizing evidence across weeks, files, announcements and permitted lecture material. Reuse existing tools for routine work. Selecting an item never opens a file automatically. Offer an explicit Open PDF or Open PPT action, defer writing to Word and posting or submitting to Canvas. Keep reference discovery optional inside Materials. Avoid building separate readers, editors or workflows for every assignment type.
 
 - **Study what your professor values. Understand how your professor reasons. Answer according to what your course expects.**
 - Assessment-oriented learning comes first. Optimize the student's limited time around the current course, instructor, term, and assessment—not generic subject coverage or chat engagement.
@@ -55,6 +57,38 @@ These are durable repository rules. Read this file before planning, implementing
 - In dev, allow opt-in SQL count/timing and slow-query logging without leaking credentials or sensitive content. Target responsive normal local reads; investigate repeatable slow queries before adding caching or parallelism. Record observed query counts/latency and any remaining bottleneck for changed hot paths. Never claim performance verification that was not run.
 
 ## 4. Implementation and UI conventions
+
+- Keep learning categories specific to each course and keyed by persistent IDs. Canvas sync, receipt refreshes, title heuristics and model upgrades must never change a saved choice. Keep source type, file format, module, grading, submission evidence and learning category independent. No course-specific keyword rules for learning categories. Require explicit consent for each model run. Show suggestions separately until accepted and protect manual locks.
+
+### Large data sets and long content — mandatory
+
+- The owner requested one navigation exception in Materials → By purpose. Place a single level of subcategory links directly below their own parent, before its next sibling. Expand at most one parent inside the fixed-height, independently scrolling directory. Keep source rows, document text and all other growing content outside this disclosure.
+- Never use expand/collapse, accordions, nested disclosure trees, expandable table rows, or inline "show more" to browse large or unbounded collections or long text. This applies to every page, including modules, documents, passages, transcripts, evidence, logs, and search results. Treat content that can grow with a course as large even if a fixture has only a few rows.
+- Keep the workspace height stable as data grows. Use searchable, filtered, bounded pages in a scrollable area. Open a group by replacing the list in the same area, navigating to a dedicated view, or using a separate pane. Show long details in a bounded reader, side panel, or dedicated page. On narrow screens use a separate view or dialog. Never append records into the page flow or hide records to fit.
+- Retain search, filters, sort, page, scroll position, and keyboard focus on return. Check small and large data, long text, first/last page and back navigation at all required widths. A group, selection, or page change must not push surrounding controls down or grow the document. Short, fixed-size controls or help are allowed only when they cannot reveal a growing data set.
+
+### Navigation labels and motion — mandatory
+
+- Every vertical or horizontal scrolling selector must keep peer rows equal in height and horizontal tabs equal in width per breakpoint. Reserve space for icons, counts, metadata and controls. Hover, selection, bold text and focus must not shift siblings or resize the list. Clamp navigation names to one or two lines with an ellipsis. Preserve full names, search, accessible labels and a keyboard and touch path to the full name in details or an overlay. Never truncate underlying data or source bodies.
+- Reject acceptance without mixed shortest and longest real names, unbroken filenames, bilingual text, common prefixes and 10/100 rows. Measure row/tab sizes, alignment, overflow, scroll and focus after selection and return at 1440×900, 1024×768, 390×844 and the reported viewport.
+- Use shared motion tokens in `frontend/src/shared/ui/motion.css` for navigation, content changes, feedback, selectors and dialogs. Prefer a short slide or fade without delaying requests, typing, focus, live updates or direct manipulation. Honor reduced motion. Avoid per-row cascades, layout animation and transition-all.
+
+### Mandatory compact layout
+
+- **Across every screen, dialog and panel, never use a tinted callout, colored left stripe or boxed banner for feedback.** Put a brief plain-text status beside the affected control or within its list row. Remove redundant messages. Keep necessary errors, permissions, missing sources and recovery actions visible and accessible, including appropriate alert or status semantics. Never rely on color alone. Review shared and feature-specific styles for this rule.
+- Reference results offer a user-initiated Open PDF button for the whole file. List suggested pages as plain text below the reason, without links, button suffixes or automatic page jumps. Preserve verified source locators for explicit citation workflows.
+- Related short fields, status indicators, metadata, filters and actions must share one row whenever their combined intrinsic widths and normal gaps fit the actual container. Review the rendered width at each breakpoint. Fixed vertical stacks, forced breaks or arbitrary width caps that leave usable space empty fail review.
+- Remove repeated labels, boilerplate and duplicate information first. Put a shared timestamp or sync detail once at the scope it describes. Preserve distinct facts, readable type, keyboard access, focus rings and touch targets.
+- When space actually runs out, wrap whole field groups in priority order. Never force the entire row to stay on one line by clipping, shrinking text or pushing content off-screen. Test sparse, full and long-label states using browser measurements and screenshots.
+
+### Materials and Knowledge
+
+- Every browsable source must have a visible purpose group, including new, locked and pending items. Preserve saved choices first. Group the remaining sources using available activity and source metadata. In By purpose, never collect items into Other, Uncategorized or a review queue. Expand only when at least two saved subcategories have matches. When expanded, use the actual activity or source for additional navigation links. Every source must occur exactly once under that parent. Keep suggested refinements separate from accepted decisions.
+
+- Check real course data shapes before mapping Canvas fields to student-facing labels. Cross-check activity type, course instructions, online submission method, personal submission evidence, grading settings, grade record and local file access independently. Never display `not_graded` as a pending grade or use zero points, a due date or an upload control as proof of an obligation. Reserve Missing for Canvas evidence. Keep conflicts reviewable with the source. Verify the same activity through type, module, list, submission filters and direct citations, including long labels and a course with offline work.
+
+- Materials owns file management, read-only Canvas sync, search, local imports, originals and a readable preview. Do not expose internal text chunks, generic attention queues or concept editing here. Explain access or preview problems on the affected item. A file name mentioned in a Canvas description does not establish a downloaded attachment.
+- Knowledge owns concept creation and editing, including choosing an evidence excerpt. Preserve its source ID. Opening a citation in Materials should highlight the original in context without exposing editing controls. Reconsider the layout when a workflow moves to another page.
 
 - Read the approved product/design/technical documents before changing a core workflow. Reuse the established visual system and page patterns. External design skills/repositories are references, not authority; verify license and do not execute unreviewed installers/hooks.
 - Desktop-first, calm dense academic workspace. Prioritize the professor's evidence, current assessment and next action; avoid generic AI dashboards, decorative gradients, and unnecessary navigation. Clear empty/loading/failure states; no fake success.
