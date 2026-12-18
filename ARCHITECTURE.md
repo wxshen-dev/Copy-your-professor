@@ -1,5 +1,52 @@
 # 项目架构与代码归属
 
+## 工程硬约束
+
+以下是 [AGENTS.md](AGENTS.md) 的强制细则。按改动范围执行，后文的历史实现记录不改变约束。
+
+- 仅本机单用户，原件与音频存本地。优先单进程、同步会话和 REST，仅流式需求使用 SSE 或 WebSocket。同步数据库和 CLI 工作不得阻塞实时音频事件循环。使用已有 PostgreSQL 或最小 Compose 服务，不引入云端、多租户、账号权限系统、微服务、分布式队列或预设的扩容设施。
+- 概念、边、路径、证据用关系表。优先原生全文检索，有实测语义需求再考虑 pgvector。未经许可不得添加图数据库、外部向量库或搜索集群。
+- 按下方前后端目录分工。路由仅声明协议、契约、注入、协议校验、错误映射和调用用例。即使只用一次，也禁止在 API 写业务判断、SQL、提交、解析、存储、转写或提供方调用。服务、集成和其他路由禁止导入路由模块。共享契约放 `contracts/`。
+- 服务负责来源、课程范围、状态和事务，可直接执行一次性简单查询。可复用复杂查询归持久层。配置和会话各有唯一入口。避免跨功能传递 ORM 对象，Pydantic 和 TypeScript 契约明确。仅在来源、寿命、存取规则明确时增加记忆模块。
+- 前端页面协调交互，禁止跨功能引用页面内部实现、复制课程状态、逐卡请求或在呈现组件定义传输逻辑。按职责命名，小接口、直接调用。优先已有库，按实际需求增加依赖。避免空层、通用仓储、无意义转发、冗余回退或过度重试。保持输入校验、错误处理和数据约束。示例数据明确标记。
+- 模型 CLI 使用隔离工作目录。未经授权不得外发课程文件或私人录音。密钥不得进入前端、日志或示例。外部工具先检查许可，不执行未审查的安装脚本和钩子。
+
+## 数据库强制检查
+
+### Query shape
+
+- No N+1 queries. Do not issue a SELECT/COUNT/UPDATE per row in a loop, comprehension, serializer, or resolver when a set-based or batched query can do the work. Watch relationship access, Pydantic serialization, properties, and deferred columns for hidden SQL.
+- Explicitly load what the endpoint needs: `selectinload()` for collections, `joinedload()` for appropriate scalar relationships, or direct column projections/joins. Do not eagerly load an entire relationship graph or join multiple large collections into a Cartesian product. Use `raiseload("*")` in selected read paths/tests to catch accidental lazy relationship loads; explicitly allow required relationships. Query counts alone do not prove efficiency.
+- Filter, sort, aggregate, and paginate in PostgreSQL. Use `COUNT`, `GROUP BY`, `EXISTS`, and batched `IN`/joins as appropriate; do not load all rows to compute counts or filters in Python. Fetch only needed columns. List/overview responses must not include full document text, transcripts, embeddings, or unneeded draft bodies.
+- Bound list/search queries (default 50, max 100 unless a documented use case warrants otherwise), with deterministic ordering and a stable ID tie-breaker. Use simple offset pagination initially; adopt keyset pagination only for measured deep-page problems. A bounded whole-course graph query is acceptable if it fetches the required nodes and edges in batches, not one request per node.
+- Scope all course data operations by course ID (or a verified parent relationship), including evidence, transcript, assignments, mastery, and retrieval. Do not mix courses or terms. Avoid unnecessary repeated requests from React, query-per-card/component fan-out, and full-course reloads after a small edit.
+
+### Schema and writes
+
+- Use Alembic for every schema/index change. Preserve existing data; do not drop/reset the database to fix a migration. Use PK/FK/UNIQUE/check constraints where appropriate; add indexes to frequently used foreign keys and actual filter/join/order patterns, not every column. PostgreSQL does not automatically index referencing FK columns.
+- Design composite indexes around real query shapes (e.g. `(course_id, status)`, `(course_id, due_at)`, `(lecture_id, start_ms)`, edge endpoints, `(course_id, source_type, external_id)` for imported resources where appropriate). Do not duplicate PK/unique indexes or add speculative indexes. Use JSONB for genuinely flexible fields, not as a substitute for frequently joined/filterable relations.
+- Bulk insert/update/upsert batches of materials, passages, transcript segments, edges, and evidence where practical. Avoid commit/flush per item. Canvas sync and reprocessing must be idempotent using stable identifiers and content/version hashes as appropriate; preserve learner edits, citations, attempts, and history.
+- Keep transactions short; use a session per request/unit of work and close it. No open DB transaction while waiting on LLM, CLI, Canvas, STT, or file parsing. Persist processing state in short transactions; handle failure honestly. Use parameterized queries; never interpolate user text into SQL.
+
+### Performance acceptance (do not skip)
+
+- Before adding/changing a DB-backed endpoint, identify its query shape, required relationships, limits, and likely indexes. Prefer a small fixed number of SQL statements over a growing per-item count. Do not sacrifice rows/bytes/plan efficiency merely to force one query.
+- For key list/overview/graph/exam-plan routes, add a small PostgreSQL integration test that counts actual SQL statements (e.g. SQLAlchemy `before_cursor_execute`) across the full request and serialization. Compare 10 vs 100 parent rows within the same batch/page (or equivalent realistic fixture): no per-row growth; document expected batching and a reasonable query budget for each endpoint. Use a fresh session to avoid masking lazy loads. Retain these tests as regressions.
+- For new complex joins, search, aggregates, and hot/slow queries, run `EXPLAIN (ANALYZE, BUFFERS)` on representative local test data and inspect actual rows, loops, estimates, scans, sorts, and buffer use. ANALYZE executes the statement: use read queries or an isolated disposable test transaction for writes. A sequential scan on a small table is fine; do not force indexes or add caching without evidence.
+- In dev, allow opt-in SQL count/timing and slow-query logging without leaking credentials or sensitive content. Target responsive normal local reads; investigate repeatable slow queries before adding caching or parallelism. Record observed query counts/latency and any remaining bottleneck for changed hot paths. Never claim performance verification that was not run.
+
+## 架构审查
+
+- 每个多文件功能或 Phase 完成前，从页面或路由追踪到用例、持久化与外部调用，记录规则、数据结构、查询和副作用的归属。检查依赖方向、循环与跨功能引用、重复状态、混合职责大文件以及新增抽象是否真的降低复杂度。修复新问题，已有债务记录负责人和迁移步骤。
+- 结构变动用 `codebase-design` 评审接口和边界，大量新增后用 `simplify-codebase` 检查有证据的冗余。技能不可用时手动完成等价审查并说明。保留行为，避免借审查删除功能。归属或依赖改变时更新本文。
+- 对外行为用针对性回归验证。涉及数据访问执行上面的 PostgreSQL 检查，前端按 [项目规则](AGENTS.md) 和本机 `FRONTEND_ACCEPTANCE.md` 构建并实测。格式检查、编译和技能均不能替代行为验证。
+
+## 2026-12-16 学习语言、课堂和知识地图
+
+- `App.tsx` 只管路由、当前课程与页面按需加载。`shared/ui/Language.tsx` 统一提供语言偏好与学习文本显示，`shared/api/workspace.ts` 调用 GET 和 PATCH /settings。后端复用 courses 服务的单行设置，保留旧辅导、练习和预算字段。Alembic 0034 添加 display_language 和两项可空课堂译文字段。
+- `LiveClassroomPage` 负责本地采集、会话与转写选择，`DiscussionPanel` 处理问题选择、逐次确认和答案语言。单击 Discuss 只建立或选中本课片段的问题，按 segment_id 去重。明确确认 Suggest a response 后才调用模型。API 只做传输，`services/live.py` 校验模式、许可和归属，原子占用问题。可选上下文由 `persistence/discussion.py` 读取，取同会话此前六段与同课最多三条笔记。提交后再由 `integrations/llm.py` 在临时目录中启动官方 CLI，成功或失败分别短事务保存。手机端、桌面端共用相同请求路径。
+- `KnowledgeGraphPage` 保留全图视口与选择，`ConceptFocus` 在固定锚点展示有向关系，`MapTools` 管理有界编辑对话框。Knowledge 与 Study 共用 `shared/ui/StudyExplanation`，均从已有课程概念读取解释和示例。没有复制图数据库、导入旧预览或把建议变成教授证据。
+
 ## Materials 中的作业参考资料
 
 - 作业检索优先覆盖相关资料。`services/references.py` 用作业标题和要求查找同课资料，保留直接附件，合并模型选出的至多 12 项和本地标题命中补充的至多 3 项，按内容去重。允许只根据标题推荐、跨周查找和标明后续复习材料。模型无需提供成对引文。服务核对资料与原文位置的归属，读取旧清单时继续核查访问权限和版本。独立评分表用于本地打包，不单独发送给模型。
@@ -100,7 +147,7 @@ ORM 模型就是持久化实体，不再复制一套一一对应的“实体层�
 
 ## 共用动效与滚动导航
 
-- App 负责路由和切换课程。Materials 切课保留当前工作区，移除旧课程的引用参数。MaterialsPage 仅在当前标签页按课程 ID 记住手选的用途、模块、提交或清单视图。搜索和选中的资料不会跨课程带入。
+- App 负责路由和切换课程。共享的 PageHeading 接收当前课程，统一显示课程代码、名称回退和移动端课程名称。Courses 与 Settings 不传课程。Materials 切课保留当前工作区，移除旧课程的引用参数。MaterialsPage 仅在当前标签页按课程 ID 记住手选的用途、模块、提交或清单视图。搜索和选中的资料不会跨课程带入。
 - `shared/ui/motion.css` 定义时长、缓动、位移和减少动态效果下的行为。弹窗关闭由 `shared/ui/dismiss.ts` 等待真实退出动画，未启用动画时立即关闭。所有动效均为前端表现，不引入请求或业务计时器。
 - `shared/ui/indicators.css` 定义导航行高和文本截断。选中项的 `FullName` 仅在标题被截断时提供独立浮层，无逐行监听。具体列表负责内容、原始 ID、选中与返回焦点。禁止通过缩短存储标题或裁掉来源正文适配布局。
 
@@ -109,3 +156,33 @@ ORM 模型就是持久化实体，不再复制一套一一对应的“实体层�
 学习用例已拆成 `learning_materials.py`、`learning_concepts.py`、`learning_practice.py`；Canvas 用例已拆成 `canvas_access.py`、`canvas_import.py`、`canvas_catalog.py`。`api/learning.py` 和 `api/canvas.py` 只做请求协议与调用，未增加纯转发服务层。`contracts/schemas.py` 仍集中课程与学习的 API 模型，可在后续实际修改这些契约时按用途迁移；不要为了目录对称建立空层。
 
 每个多文件功能或 Phase 完成前，按 `AGENTS.md` 进行架构审查。数据库读取变更继续做 PostgreSQL 查询数与执行计划检查；页面变更继续做浏览器操作、截图与原型对比。现有学习召回保留在 `learning_practice.py`，新路线练习有独立的 API、契约和服务；不新增通用仓储或空“记忆层”。
+
+### Course maps and live study
+
+- `api/study_ai.py` binds the requests in `contracts/study_ai.py`. Explicit POST actions pass selected data to `integrations/study_ai.py` and the official CLI adapter in `integrations/llm.py`. The study switch does not enable other model features. Provider work runs outside DB transactions and audio WebSockets.
+- `services/study_sources.py` extracts handout text locally. `persistence/study_sources.py` pages course-scoped titles and samples passage projections by document. `services/map_generation.py` validates links and same-course IDs before staging a single review on Course. Acceptance merges into the existing graph tables and associates extra passage IDs through ConceptReference. The graph remains the sole active map.
+- `services/class_assistant.py` prepares a digest and handles pasted questions with explicit prior turn IDs. Pasted questions have no transcript FK. `services/class_recap.py` resolves transcript references locally, sorts review priorities and publishes selected points as a labeled course source. LectureSession holds the brief and recap outside list projections. A permission to discuss without a microphone cannot enable the audio socket.
+- `shared/api/studyAI.ts` owns transport, `shared/ui/StudyInputs.tsx` owns the provider and source controls. MapBuilder manages review. ClassBrief, DiscussionPanel and ClassRecap own separate student actions. useCaptions uses browser-local translation on request. LiveClassroomPage owns capture and coordination, KnowledgeGraphPage coordinates selection, route and source details. CourseMap renders the atlas. atlasLayout owns geometry and the bounded comparison of placement candidates. useAtlasCamera owns pan, zoom and position restoration. useMapScreen owns the native and in-page fullscreen lifecycle. CourseEvidence maps course evidence to diagnostic labels and source links. KnowledgeGraphPage resolves concept links from Study and Practice against the active course graph and restores focus to the originating node. ConceptFocus keeps the center fixed while a neighbor updates the detail pane. LiveClassroomPage still owns device capture and session coordination. Isolate capture on the next audio lifecycle change.
+
+- The 0037 migration adds deferred discussion_question.slide_text. The screenshot travels only with its question. The same CLI response returns a separate AI transcription, limited to 1,600 characters. Only text is retained by CourseLens. Session notes offer the latest 50 readable transcriptions. Only IDs selected for the summary resolve in class_recap, scoped by lecture in one batch. Without a transcript, a slide can support a point without generating a timestamp. Confirmed points preserve their linked screenshot text separately from spoken excerpts in the same course material. No migration reconstructs older screenshot contents.
+
+### Local classroom preparation
+
+- Courses is the only course picker. App renders the selected name above the course navigation and passes only that course to Live Classroom. WeekSchedule is the only meeting selector. ClassBrief handles background corrections, including unscheduled classes. The selected meeting exposes a single course-level Canvas link in setup. classTopic formats labels without changing source data, and FullName exposes the original.
+- App owns the selected course. ClassroomSchedule requests that ID alone through shared/api/live.ts. A course change remounts the schedule and session, invalidating local choices and pending reads. WeekSchedule filters the selected course by local week. ClassSetup loads one module background. Selecting a class never opens a link, records audio or calls a provider.
+- api/live.py binds contracts/live.py. services/class_schedule.py resolves local dated meetings, supported changes and the linked Canvas course URL. services/class_context.py matches a scheduled meeting to a module and assembles a bounded background. Deadlines help identify modules only after a meeting exists. persistence/class_context.py batches the timetable, module, source and announcement queries. The batch read still accepts multiple course IDs for diagnostics. Each result retains its course ID.
+- ScheduleBuilder uses shared/api/studyAI.ts, api/study_ai.py and contracts/study_ai.py for a separate, opt-in preview. services/class_plan.py scopes and redacts selected sources, releases the transaction, and calls integrations/study_ai.py once. Only explicit acceptance writes Course.class_plan (0039). An empty list restores synced times. Local notices are reapplied on read. An unknown end time cannot produce a current-class badge. The timetable assumes campus and device share a time zone. Open Canvas uses only the configured Canvas base URL and linked course ID. The schedule never scans for or returns meeting URLs.
+- 0038 separates course map labels and summaries from detail translations on KnowledgePoint. services/map_generation.py owns bilingual drafts and label reads. services/learning_concepts.py exposes translations for one selected concept. shared/ui/MapLanguage.tsx resolves exact saved learning text within the selected course. Edited text without a matching translation and primary evidence keep their original wording.
+
+## Knowledge atlas and course evidence
+
+- The graph route calls services/graph.py. persistence/graph_queries.py reads the bounded graph and ranks one non-conflicted signal per visible concept for the current course in one projection. Verified evidence takes precedence. The response includes a short quotation, its source ID and locator. A class timestamp must originate in the stored passage. No course body or transcript is included.
+- The map preview route calls services/map_generation.py. services/study_sources.py owns excerpt selection and redaction. persistence/study_sources.py bulk-loads the selected source kinds and linked criteria. The transaction closes before integrations/study_ai.py asks the chosen CLI for the contracts/study_ai.py draft. The service checks requested passage IDs and quoted text. Unmatched suggestions do not invalidate a usable map.
+- MapBuilder previews suggested questions, rationale and evidence. Acceptance reuses the existing graph, EvidenceRecord and ProfessorSignal, preserving saved levels and scope. AI leads begin unverified at E0. Distinct sources can support the same concept. Reapplying a concept, passage and signal type does not insert another copy. No schema or secondary store was added.
+- KnowledgeGraphPage coordinates selection and keeps the same map mounted across views. Topic hue, evidence, active route and keyboard selection have separate encodings. The renderer can prioritize a label for readability without assigning it any course importance. The existing graph editor forms still live in the page. Move them behind MapTools when the next editing workflow changes.
+
+### Saved lesson reviews
+
+- The existing unique (course_id, reference_key) identifies imported lesson concepts. Keys follow `review:<ISO date or overview>:<local id>`. services/graph.py resolves the scope once per point. Other keys retain their existing behavior. A saved lesson takes precedence over the inferred slice for that date. Other inferred dates and the original course graph remain available. Course generation only matches titles outside these saved scopes.
+- A `review_link` connects overview and class identities in the same course. The graph response returns those pairs separately from conceptual edges. WeekScope selects points, edges and routes for one scope. WeeklyDetail follows the explicit pairs and preserves the previous selection on return. The overview represents one saved set per course. The existing limits still apply to the combined graph.
+- useAtlasCamera saves positions relative to the drawing, excluding the extra space available for dragging. CourseMap keeps a click on the original control until movement reaches the pan threshold. The same canvas remains mounted in fullscreen.

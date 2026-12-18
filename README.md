@@ -58,7 +58,12 @@ CourseLens 区分课程原文、可核实的教授陈述、AI 推断和学生作
 - 所有资料都有一级用途。每组至少有两个匹配的已保存二级分类时才展开。展开后，只有一级用途的资料按实际活动或来源分列，例如讨论、通知、课程文件和笔记。所有子项计数之和等于一级总数。只有一个细分类时，直接浏览整组，也可以搜索已保存的分类名称。待审建议在确认前不会改变归属。
 - 点击侧栏 **Courses** 选择或新建课程后直接进入 **Materials**。课程标识显示在页面标题上方。旧 Overview 和 Assignments 书签也会打开资料页。
 - **Settings** 用于连接 Canvas、导入课程、同步资料和检查本机 AI 工具。检查只确认可执行文件是否可用，不调用模型。
-- **Knowledge** 目前支持已有概念的地图与大纲。由 AI 根据同课资料生成整张学习地图是后续设计目标。
+- **Knowledge → Generate map** 选择本课可分享的资料。长文会抽样，预览会列出覆盖缺口。确认后合并概念、关系和推理路线，保留已有笔记。每次最多选择 150 份资料，合并后的整图上限为 250 个概念。
+- **Live Classroom** 只列出当前课程的课堂。选中一节课即可载入对应资料。已同步的课表、课程安排及能明确识别的调整公告会在打开时生效。时间按设备所在时区显示。课表将教学周放在日期前，保留原编号。点击 **Open Canvas** 打开对应的课程主页，再从课程内进入会议。
+- **Build schedule with AI** 可选本课讲义、日程和公告，不要求有大纲。确认后通过 Codex CLI 或 Claude Code 发送所选节选，可能消耗云端账号额度。核对日期和引文后点击 **Use this schedule** 才会替换这门课的本地课表。**Use synced times** 可恢复同步资料推算的时间。
+- **Live Classroom → Discussion support** 可在课前选择资料或导入 PDF、PPTX、DOCX 和 TXT，生成本课背景。点击 Start session 后随课堂保存。可使用 No microphone，只粘贴文字或 PNG、JPEG 截图提问。右侧可选择附带课堂背景和此前最多六段转写。左侧 Translate 使用浏览器本地语言包。
+- **End class → Summarize** 经授权后，根据最终转写生成一至三星复习重点。长课会节选，星级仅代表复习优先级。核对原句和时间后勾选重点，点击 Save as map source，再从 Knowledge 生成预览。
+- **本机 CLI** 在本机忽略的 `.env` 配置 `STUDY_CLI_ENABLED=true` 后重启后端，仅开放上述按次确认的请求。未设置时沿用 `CLOUD_LLM_ENABLED`。Codex CLI 和 Claude Code 可能向云端发送已确认的内容并消耗账号额度。请仅分享获准的资料。
 - **By module** 保留 Canvas 的教学顺序，**All materials** 统一列出资料。**Filters** 按课程提供 Canvas 类型、文件格式、提交状态和截止日期。找讲义可选 **File format → PDF**，查看七天内截止且显示未提交的活动可选 **Unsubmitted + Next 7 days**。Canvas 标为 **Missing** 的活动需单独查看。
 - **By purpose** 将大纲置顶，其余六组按本课内容显示，包括作业、考试与测验、阅读与资源、课堂与讨论、通知、课程信息。点击带箭头的一级分类，在该行下方选择本课的二级分类。再点一级可收起。窄屏下点组内的 **All** 查看整组，用 **Purposes** 返回。没有保存分类时按来源和活动展示。有待审建议时，使用 页头的 **Review suggestions**。用途分组的数量不能用来判断要提交多少份作业。
 - 点预览里的分类标签，只改当前资料。可选一级或本课的二级分类，默认锁定。同步不会改写已保存的选择。批量管理在 **By purpose → Manage**。用 **Edit subcategories** 编辑名称、说明和所属组，选 **Keep each item in its own group** 可以让同一二级分类保留资料各自的一级组。
