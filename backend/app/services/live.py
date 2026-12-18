@@ -6,10 +6,11 @@ from app.core.errors import UseCaseError
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
-import re
 from typing import Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
+from app.persistence.discussion import recent_turns, related_concepts
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -47,12 +48,15 @@ def segment_read(row: TranscriptSegment) -> dict[str, object]:
 def question_read(row: DiscussionQuestion) -> dict[str, object]:
     return {"id": row.id, "lecture_id": row.lecture_id, "segment_id": row.segment_id,
             "question_text": row.question_text, "status": row.status, "answer_en": row.answer_en,
+            "answer_zh": row.answer_zh, "explanation_en": row.explanation_en,
             "explanation_zh": row.explanation_zh, "evidence_status": row.evidence_status,
             "error": row.error, "pinned": row.pinned, "created_at": row.created_at.isoformat()}
 
 
 def start_lecture(course_id, payload, db):
     require_course(db, course_id)
+    if payload.origin == "manual" and payload.mode != "discussion_support":
+        raise UseCaseError("invalid", "A question-only session requires discussion mode")
     if not payload.permission_confirmed:
         raise UseCaseError("invalid", "Confirm that this recording or transcript is permitted")
     if payload.mode == "captions_only" and payload.provider is not None:
@@ -60,7 +64,8 @@ def start_lecture(course_id, payload, db):
     if payload.mode == "discussion_support" and payload.provider is None:
         raise UseCaseError("invalid", "Choose an answer provider for discussion support")
     row = LectureSession(course_id=course_id, status="running", mode=payload.mode,
-                         provider=payload.provider, origin=payload.origin, permission_confirmed=True)
+                         provider=payload.provider, origin=payload.origin, permission_confirmed=True,
+                         brief={"background": payload.background} if payload.background and payload.provider else None)
     db.add(row)
     db.commit()
     db.refresh(row)
@@ -163,12 +168,17 @@ def add_fixture_segment(lecture_id, payload, db):
     return {"segment": segment_read(row), "question": question_read(question) if question else None}
 
 
-def list_segments(lecture_id, limit, offset, db):
+def list_segments(lecture_id, limit, offset, db, latest=False):
     get_lecture(db, lecture_id)
     total = db.scalar(select(func.count(TranscriptSegment.id)).where(TranscriptSegment.lecture_id == lecture_id)) or 0
+    order = (TranscriptSegment.start_ms, TranscriptSegment.id)
+    if latest:
+        order = tuple(column.desc() for column in order)
     rows = db.scalars(select(TranscriptSegment).where(TranscriptSegment.lecture_id == lecture_id)
-                      .order_by(TranscriptSegment.start_ms, TranscriptSegment.id)
+                      .order_by(*order)
                       .limit(limit).offset(offset)).all()
+    if latest:
+        rows.reverse()
     return {"items": [segment_read(row) for row in rows], "total": total}
 
 
@@ -231,12 +241,17 @@ def review_transcript_segment(lecture_id, segment_id, payload, db):
     return candidate_read(candidate, passage, existing)
 
 
-def list_questions(lecture_id, limit, offset, db):
+def list_questions(lecture_id, limit, offset, db, latest=False):
     get_lecture(db, lecture_id)
     total = db.scalar(select(func.count(DiscussionQuestion.id)).where(DiscussionQuestion.lecture_id == lecture_id)) or 0
+    order = (DiscussionQuestion.created_at, DiscussionQuestion.id)
+    if latest:
+        order = tuple(column.desc() for column in order)
     rows = db.scalars(select(DiscussionQuestion).where(DiscussionQuestion.lecture_id == lecture_id)
-                      .order_by(DiscussionQuestion.created_at, DiscussionQuestion.id)
+                      .order_by(*order)
                       .limit(limit).offset(offset)).all()
+    if latest:
+        rows.reverse()
     return {"items": [question_read(row) for row in rows], "total": total}
 
 
@@ -251,7 +266,37 @@ def pin_question(lecture_id, question_id, payload, db):
     return question_read(row)
 
 
-def answer_question(lecture_id, question_id, db):
+def question_from_segment(lecture_id, segment_id, db):
+    lecture = get_lecture(db, lecture_id)
+    if lecture.mode != "discussion_support":
+        raise UseCaseError("conflict", "Discussion support is off for this session")
+    segment = db.scalar(select(TranscriptSegment).where(
+        TranscriptSegment.lecture_id == lecture_id, TranscriptSegment.id == segment_id))
+    if segment is None:
+        raise UseCaseError("not_found", "Excerpt not found in this session")
+    db.execute(insert(DiscussionQuestion).values(
+        lecture_id=lecture_id, segment_id=segment_id, question_text=segment.text, status="needs_answer"
+    ).on_conflict_do_nothing(index_elements=["segment_id"]))
+    row = db.scalar(select(DiscussionQuestion).where(
+        DiscussionQuestion.lecture_id == lecture_id, DiscussionQuestion.segment_id == segment_id))
+    db.commit()
+    return question_read(row)
+
+
+def discussion_context(db, lecture, question):
+    sequence = db.scalar(select(TranscriptSegment.sequence).where(
+        TranscriptSegment.lecture_id == lecture.id, TranscriptSegment.id == question.segment_id))
+    turns = recent_turns(db, lecture.id, sequence)
+    stmt = related_concepts(lecture.course_id, question.question_text)
+    lines = ["Prior speech: " + text for text in turns]
+    if stmt is not None:
+        lines.extend(f"Study note: {title}. {summary}" for title, summary in db.execute(stmt))
+    return "\n".join(lines)[:6000]
+
+
+def answer_question(lecture_id, question_id, payload, db):
+    if not payload.permitted_discussion:
+        raise UseCaseError("forbidden", "Confirm this is a permitted discussion before sending")
     if not settings.cloud_llm_enabled:
         raise UseCaseError("forbidden", "Cloud text inference is disabled in local configuration")
     lecture = get_lecture(db, lecture_id)
@@ -263,20 +308,15 @@ def answer_question(lecture_id, question_id, db):
         raise UseCaseError("not_found", "Question not found in this lecture")
     if question.status not in ("needs_answer", "failed"):
         raise UseCaseError("conflict", "This question is already answered or being answered")
-    if len(question.question_text) > 3000:
-        raise UseCaseError("invalid", "Finalized question is too long for a bounded answer")
-    concepts = db.scalars(select(KnowledgePoint).where(KnowledgePoint.course_id == lecture.course_id)
-                          .order_by(KnowledgePoint.id).limit(250)).all()
-    terms = set(re.findall(r"[a-z]{3,}", question.question_text.lower()))
-    ranked = sorted(((sum(term in f"{node.title} {node.summary}".lower() for term in terms), node)
-                     for node in concepts), key=lambda item: item[0], reverse=True)
-    context = "\n".join(f"Unverified course concept: {node.title}. {node.summary[:700]}"
-                        for score, node in ranked[:4] if score > 0)
+    claimed = db.execute(update(DiscussionQuestion).where(
+        DiscussionQuestion.id == question_id, DiscussionQuestion.lecture_id == lecture_id,
+        DiscussionQuestion.status.in_(("needs_answer", "failed"))
+    ).values(status="answering", error=None))
+    if not claimed.rowcount:
+        raise UseCaseError("conflict", "A response is already in progress")
+    context = discussion_context(db, lecture, question) if payload.share_context else ""
     question_text, provider = question.question_text, lecture.provider
-    question.status = "answering"
-    question.error = None
     db.commit()
-    db.rollback()  # External CLI must not hold a PostgreSQL transaction.
     try:
         result = answer_discussion(question_text, context, provider)
     except ProviderError as error:
@@ -290,6 +330,8 @@ def answer_question(lecture_id, question_id, db):
     if saved is None or saved.status != "answering":
         raise UseCaseError("conflict", "Question state changed while answering")
     saved.answer_en = result.answer_en
+    saved.answer_zh = result.answer_zh
+    saved.explanation_en = result.explanation_en
     saved.explanation_zh = result.explanation_zh
     saved.evidence_status = result.evidence_status
     saved.status = "answered"

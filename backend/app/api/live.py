@@ -1,10 +1,12 @@
 """Live transport routes."""
 
+from pydantic import AwareDatetime
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from app.persistence.database import get_db
-from app.contracts.live import LectureStart, SegmentInput, QuestionPin, TranscriptCandidateInput
-from app.services import live as use_case
+from app.contracts.live import DiscussionConsent, LectureStart, SegmentInput, QuestionPin, TranscriptCandidateInput
+from app.contracts.live import ClassContext, ClassSchedule
+from app.services import live as use_case, class_schedule, class_context
 
 router = APIRouter()
 
@@ -47,8 +49,8 @@ def add_fixture_segment(lecture_id: int, payload: SegmentInput, db: Session = De
 
 @router.get("/lectures/{lecture_id}/segments")
 def list_segments(lecture_id: int, limit: int = Query(100, ge=1, le=100),
-                  offset: int = Query(0, ge=0), db: Session = Depends(get_db)) -> dict[str, object]:
-    return use_case.list_segments(lecture_id, limit, offset, db)
+                  offset: int = Query(0, ge=0), latest: bool = False, db: Session = Depends(get_db)) -> dict[str, object]:
+    return use_case.list_segments(lecture_id, limit, offset, db, latest)
 
 
 @router.post("/lectures/{lecture_id}/segments/{segment_id}/candidate", status_code=201)
@@ -59,8 +61,13 @@ def review_transcript_segment(lecture_id: int, segment_id: int, payload: Transcr
 
 @router.get("/lectures/{lecture_id}/questions")
 def list_questions(lecture_id: int, limit: int = Query(100, ge=1, le=100),
-                   offset: int = Query(0, ge=0), db: Session = Depends(get_db)) -> dict[str, object]:
-    return use_case.list_questions(lecture_id, limit, offset, db)
+                   offset: int = Query(0, ge=0), latest: bool = False, db: Session = Depends(get_db)) -> dict[str, object]:
+    return use_case.list_questions(lecture_id, limit, offset, db, latest)
+
+
+@router.post("/lectures/{lecture_id}/segments/{segment_id}/question")
+def select_discussion(lecture_id: int, segment_id: int, db: Session = Depends(get_db)) -> dict[str, object]:
+    return use_case.question_from_segment(lecture_id, segment_id, db)
 
 
 @router.patch("/lectures/{lecture_id}/questions/{question_id}")
@@ -70,6 +77,19 @@ def pin_question(lecture_id: int, question_id: int, payload: QuestionPin,
 
 
 @router.post("/lectures/{lecture_id}/questions/{question_id}/answer")
-def answer_question(lecture_id: int, question_id: int,
+def answer_question(lecture_id: int, question_id: int, payload: DiscussionConsent,
                     db: Session = Depends(get_db)) -> dict[str, object]:
-    return use_case.answer_question(lecture_id, question_id, db)
+    return use_case.answer_question(lecture_id, question_id, payload, db)
+
+
+@router.get("/class-schedule")
+def schedule(course_id: list[int] = Query(min_length=1, max_length=100),
+             db: Session = Depends(get_db)) -> ClassSchedule:
+    return class_schedule.schedule(course_id, db)
+
+
+@router.get("/courses/{course_id}/class-context")
+def context(course_id: int, module_id: int | None = Query(None, ge=0),
+            midnight: AwareDatetime | None = None, number: int | None = Query(None, ge=1),
+            db: Session = Depends(get_db)) -> ClassContext:
+    return class_context.context(course_id, module_id, midnight, number, db)

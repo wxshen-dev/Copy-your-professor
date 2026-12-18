@@ -134,21 +134,22 @@ def test_question_answer_requires_enabled_official_provider(client: TestClient, 
         "start_ms": 0, "end_ms": 2000, "text": "Does random assignment protect internal validity?"}).json()
     question_id = segment["question"]["id"]
     path = f"/lectures/{lecture}/questions/{question_id}/answer"
-    assert client.post(path).status_code == 403
+    consent = {"permitted_discussion": True, "share_context": True}
+    assert client.post(path, json=consent).status_code == 403
     calls = []
     def fixture(question: str, context: str, provider: str):
         calls.append((question, context, provider))
-        return ClassroomAnswer(answer_en="Yes, random assignment helps balance groups.",
+        return ClassroomAnswer(answer_zh="有帮助。", explanation_en="Group differences are reduced.", answer_en="Yes, random assignment helps balance groups.",
                                explanation_zh="随机分组有助于控制组间差异。",
                                evidence_status="course_context_unverified")
     monkeypatch.setattr(settings, "cloud_llm_enabled", True)
     monkeypatch.setattr(live_module, "answer_discussion", fixture)
-    response = client.post(path)
+    response = client.post(path, json=consent)
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "answered"
     assert calls and "Random assignment" in calls[0][1] and calls[0][2] == "codex_cli"
     assert client.get(f"/lectures/{lecture}/questions").json()["items"][0]["answer_en"].startswith("Yes")
-    assert client.post(path).status_code == 409
+    assert client.post(path, json=consent).status_code == 409
 
 
 def test_local_audio_websocket_emits_partial_then_persists_final(client: TestClient, database, monkeypatch) -> None:
@@ -226,3 +227,107 @@ def test_first_voice_returns_after_two_other_speakers(client: TestClient, databa
         profiles = db.get(LectureSession, lecture).speaker_profiles
         assert [row["number"] for row in profiles] == [1, 2, 3]
         assert profiles[0]["count"] == 2
+
+
+def test_discuss_any_turn_with_explicit_scope_and_retry(client, monkeypatch):
+    _, lecture = start(client)
+    _, other = start(client)
+    _, captions = start(client, "captions_only")
+
+    def add(session, i, text):
+        return client.post(f"/lectures/{session}/segments", json={
+            "sequence": i, "start_ms": i * 1000, "end_ms": i * 1000 + 600,
+            "text": text}).json()["segment"]["id"]
+
+    add(other, 1, "Other class")
+    hidden = add(captions, 1, "Captions only")
+    for i in range(1, 9):
+        add(lecture, i, f"Earlier turn {i}")
+    turn = add(lecture, 9, "Discuss the possible selection bias")
+    add(lecture, 10, "Later turn")
+    path = f"/lectures/{lecture}/segments/{turn}/question"
+    assert client.post(f"/lectures/{captions}/segments/{hidden}/question").status_code == 409
+    assert client.post(f"/lectures/{other}/segments/{turn}/question").status_code == 404
+    question = client.post(path).json()
+    assert question["id"] == client.post(path).json()["id"]
+    endpoint = f"/lectures/{lecture}/questions/{question['id']}/answer"
+    calls = []
+
+    def fixture(text, context, provider):
+        calls.append(context)
+        if len(calls) == 1:
+            raise live_module.ProviderError("Fixture failure")
+        return ClassroomAnswer(answer_en="Selection matters.", answer_zh="选择很重要。",
+                               explanation_en="The sample can be biased.", explanation_zh="样本可能有偏差。",
+                               evidence_status="course_context_unverified")
+
+    monkeypatch.setattr(settings, "cloud_llm_enabled", True)
+    monkeypatch.setattr(live_module, "answer_discussion", fixture)
+    assert client.post(endpoint).status_code == 422
+    assert client.post(endpoint, json={"permitted_discussion": False}).status_code == 403
+    assert not calls
+    assert client.post(endpoint, json={"permitted_discussion": True}).status_code >= 500
+    assert calls == [""]
+    result = client.post(endpoint, json={"permitted_discussion": True, "share_context": True})
+    assert result.status_code == 200
+    assert calls[-1].splitlines() == [f"Prior speech: Earlier turn {i}" for i in range(3, 9)]
+    assert client.post(path).json()["answer_zh"] == "选择很重要。"
+    assert client.post(path).json()["explanation_en"] == "The sample can be biased."
+
+
+def test_classroom_context_fixed_sql(client, database, monkeypatch):
+    from app.persistence.discussion import related_concepts
+    from app.persistence.models import KnowledgePoint
+
+    engine, sessions = database
+    course, lecture = start(client)
+    source = client.post(f"/courses/{course}/materials/text", json={
+        "title": "Fixture note", "text": "Example of sampling."}).json()
+    passage = client.get(f"/courses/{course}/materials/{source['id']}/passages").json()["items"][0]["id"]
+    contexts = []
+
+    def fixture(question, context, provider):
+        contexts.append(context)
+        return ClassroomAnswer(answer_en="Sample.", answer_zh="样本。", explanation_zh="抽样。", explanation_en="Sampling.",
+                               evidence_status="course_context_unverified")
+
+    monkeypatch.setattr(settings, "cloud_llm_enabled", True)
+    monkeypatch.setattr(live_module, "answer_discussion", fixture)
+    counts = []
+    for i, size in enumerate([10, 100], start=1):
+        with sessions.begin() as db:
+            db.add_all(KnowledgePoint(course_id=course, title=f"Sample {j}", summary="Sampling methods",
+                                      source_passage_id=passage) for j in range(10 if i == 1 else 90))
+        question = client.post(f"/lectures/{lecture}/segments", json={"sequence": i,
+            "start_ms": (i - 1)*1000, "end_ms": i*1000, "text": "How was sampling done?"}).json()["question"]
+        sql = []
+        def count(_conn, _cursor, statement, *_):
+            sql.append(statement)
+        event.listen(engine, "before_cursor_execute", count)
+        try:
+            result = client.post(f"/lectures/{lecture}/questions/{question['id']}/answer",
+                json={"permitted_discussion": True, "share_context": True})
+            assert result.status_code == 200
+            assert contexts[-1].count("Study note:") == 3
+            counts.append(len(sql))
+        finally:
+            event.remove(engine, "before_cursor_execute", count)
+    print("Discussion query count:", counts)
+    assert counts[0] == counts[1] <= 9
+    with engine.connect() as connection:
+        stmt = related_concepts(course, "How was sampling done?").compile(dialect=engine.dialect)
+        plan = connection.exec_driver_sql("EXPLAIN (ANALYZE, BUFFERS) " + str(stmt), stmt.params)
+        print("\n".join(plan.scalars()))
+
+
+def test_latest_turn_pages_are_chronological_without_gaps(client, database):
+    _, sessions = database
+    _, lecture = start(client, "captions_only")
+    with sessions.begin() as db:
+        db.add_all(TranscriptSegment(lecture_id=lecture, sequence=i, start_ms=i*1000, end_ms=i*1000+700,
+                                     text=f"Turn {i}", source_kind="fixture") for i in range(1,106))
+    path = f"/lectures/{lecture}/segments?latest=true"
+    last = client.get(path).json()
+    first = client.get(path + "&offset=100").json()
+    assert last["total"] == first["total"] == 105
+    assert [turn["sequence"] for turn in first["items"] + last["items"]] == list(range(1,106))
