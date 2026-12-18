@@ -33,7 +33,7 @@
   flex: none;
   width: 32px;
   height: 32px;
-  color: var(--green);
+  color: var(--action);
   background: transparent;
   border: 0;
   padding: 0;
@@ -51,13 +51,13 @@
   border-radius: 8px;
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 10px 32px #1c352629;
+  box-shadow: var(--shadow-menu);
   font-size: 15px;
   line-height: 1.6;
   font-weight: 500;
 }
 .name-popover::backdrop {
-  background: #1d2d2433;
+  background: var(--backdrop);
 }
 .name-popover button {
   float: right;

@@ -100,8 +100,8 @@
   overflow-wrap: anywhere;
 }
 .exam-priorities .exam-tabs button.active {
-  border-color: var(--green);
-  color: var(--green);
+  border-color: var(--action);
+  color: var(--action);
   font-weight: 700;
 }
 .exam-priorities .exam-tabs button:hover {
@@ -120,7 +120,7 @@
   height: 6px;
 }
 .exam-table-wrap::-webkit-scrollbar-thumb {
-  background: #cbd4ca;
+  background: var(--field-border);
   border-radius: 3px;
 }
 .exam-table-wrap table {
@@ -146,7 +146,7 @@
   width: 12%;
 }
 .exam-table-wrap th {
-  background: #f1f2ed;
+  background: var(--bg);
   color: var(--muted);
   text-align: left;
   padding: 12px 9px;
@@ -169,7 +169,7 @@
 .exam-priorities .exam-concept {
   padding: 0;
   border: 0;
-  color: var(--green);
+  color: var(--action);
   background: transparent;
   font-weight: 700;
   text-align: left;
@@ -177,7 +177,7 @@
 }
 .exam-fixture-note {
   margin-bottom: 14px;
-  color: #654d2c;
+  color: var(--warning);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -193,7 +193,7 @@
 }
 .exam-evidence {
   font-weight: 700;
-  color: #966727;
+  color: var(--warning);
 }
 .exam-layout .source-note {
   color: var(--muted);
@@ -287,7 +287,7 @@
 }
 .exam-plan input[type="range"] {
   width: 100%;
-  accent-color: var(--green);
+  accent-color: var(--action);
 }
 .exam-budget-scale {
   display: flex;
@@ -331,7 +331,7 @@
   border: 1px solid var(--border);
   border-radius: 5px;
   padding: 5px 9px;
-  color: var(--green);
+  color: var(--action);
 }
 .exam-welcome {
   display: flex;
@@ -346,7 +346,7 @@
   margin: 0;
 }
 .exam-welcome a {
-  color: var(--green);
+  color: var(--action);
   font-weight: 600;
   font-size: 14px;
 }
@@ -395,7 +395,7 @@
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: 5px;
-  background: #fff;
+  background: var(--paper);
 }
 .mock-exam-runs {
   display: flex;
@@ -548,3 +548,14 @@
     grid-column: 1/-1;
   }
 }
+
+.exam-route .exam-route-number {
+  color: var(--action);
+  border-color: transparent;
+  background: var(--loop) center / 100% 100% no-repeat;
+  font: var(--type-label);
+}
+.exam-layout :is(.exam-panel-title, .exam-plan-head, .exam-settings > h3:first-child, .exam-routes > h3:first-child) {
+  background-color: var(--paper-shade);
+}
+.exam-settings textarea {background-image:var(--ruling);line-height:22px}

@@ -2,9 +2,6 @@
 .study-lane {
   position: absolute;
   pointer-events: none;
-  background: color-mix(in srgb, var(--tone) 5%, #fff);
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--tone) 10%, transparent);
 }
 .graph-main .daylight .atlas-world button.atlas-heading {
   transform: none;
@@ -18,59 +15,6 @@
 .daylight .atlas-world .atlas-heading small:after {
   display: none;
 }
-.daylight .atlas-heading b {
-  font: 500 12px system-ui;
-  margin-left: auto;
-}
-.daylight .atlas-world .atlas-heading em,
-.daylight .atlas-world button.graph-node span.column-caption {
-  position: static;
-  min-width: 0;
-  white-space: normal;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  text-align: left;
-  text-shadow: none;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.35;
-}
-.daylight .atlas-world .atlas-heading em {
-  font-family: inherit;
-  font-style: normal;
-}
-.graph-main .daylight .atlas-world button.graph-node {
-  transform: translate(-50%, -50%);
-  height: 60px;
-  background: #fff;
-  justify-content: flex-start;
-  gap: 10px;
-  padding: 8px 10px;
-  box-shadow: 0 1px 3px #19291909;
-  border-radius: 7px;
-  border: 1px solid color-mix(in srgb, var(--tone) 23%, white);
-}
-.graph-main .daylight .atlas-world button.graph-node[data-depth="exam"] {
-  background: #fff8e8;
-  border-color: #d3a152;
-}
-.graph-main .daylight .atlas-world button.graph-node[data-depth="core"] {
-  border-color: color-mix(in srgb, var(--tone) 55%, white);
-}
-.graph-main .daylight .atlas-world button.graph-node[data-depth="brief"] span {
-  font-weight: 500;
-  color: var(--ocean-sub);
-}
-.graph-main
-  .daylight
-  .atlas-world
-  button.graph-node:is(:hover, :focus-visible, .selected) {
-  box-shadow: 0 0 0 2px var(--tone);
-  z-index: 2;
-}
 .daylight .atlas-world .graph-node i {
   box-shadow: none;
 }
@@ -80,7 +24,7 @@
   i:is([data-emphasis="exam"], [data-emphasis="E3"]) {
   width: 15px;
   height: 15px;
-  box-shadow: inset 0 0 0 2px #fff8e8;
+  box-shadow: inset 0 0 0 2px var(--paper);
 }
 .daylight
   .atlas-world
@@ -107,7 +51,7 @@
 .daylight .graph-node sup {
   top: -7px;
   right: 0;
-  color: white;
+  color: var(--ink-light);
 }
 .daylight .wire:not(.current, .muted) {
   opacity: 0.47;
@@ -117,13 +61,9 @@
 .graph-main .atlas-key button:not(.open-review) + .open-review {
   margin-left: auto;
 }
-.atlas-surface {
-  --review-exam: #ffc158;
-  --review-core: #54dfbf;
-}
 .atlas-surface.daylight {
-  --review-exam: #b45c00;
-  --review-core: #00715d;
+  --review-exam: var(--exam-ink);
+  --review-core: var(--core-ink);
 }
 .review-mark {
   flex: none;
@@ -205,10 +145,10 @@
   color: var(--muted);
 }
 .depth-name[data-depth="exam"] {
-  color: #875000;
+  color: var(--warning);
 }
 .depth-name[data-depth="core"] {
-  color: var(--green);
+  color: var(--action);
 }
 .study-dialog:has(> .review-scroll, .original-copy) {
   width: min(685px, 94vw);
@@ -261,7 +201,7 @@
 }
 .review-actions a,
 .review-quote a {
-  color: var(--green);
+  color: var(--action);
   font-size: 13px;
   white-space: normal;
 }
@@ -290,7 +230,7 @@
 .guided-exercise input {
   width: 100%;
   display: block;
-  accent-color: var(--green);
+  accent-color: var(--action);
   min-height: 30px;
 }
 .option-list {
@@ -315,8 +255,8 @@
   border-radius: 6px;
 }
 .guided-lesson .option-list button:is([aria-pressed="true"], :hover) {
-  background: color-mix(in srgb, var(--green) 7%, var(--paper));
-  border-color: var(--green);
+  background: color-mix(in srgb, var(--action) 7%, var(--paper));
+  border-color: var(--action);
 }
 .guide-response {
   block-size: 6.6em;
@@ -327,7 +267,7 @@
 }
 .guide-response b,
 .option-list b {
-  color: var(--green);
+  color: var(--action);
 }
 
 .graph-inspector-body .guided-lesson p {
@@ -343,9 +283,6 @@
 .graph-inspector-body .concept-title h2 {
   margin-right: auto;
   line-height: 1.3;
-}
-.daylight .graph-node[data-depth="exam"] span.column-caption {
-  color: #744400;
 }
 .daylight .atlas-world .graph-node:is(:hover, :focus-visible) i {
   outline: none;

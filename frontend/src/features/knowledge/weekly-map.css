@@ -21,15 +21,15 @@
   gap: 8px;
   min-height: 36px;
   padding: 6px 12px;
-  color: white;
-  background: #195b49;
+  color: var(--ink-light);
+  background: var(--action);
   border: none;
   border-radius: 6px;
   font-size: 13px;
   font-weight: 600;
 }
 .week-language {
-  background: white;
+  background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--border);
   font-weight: 400;
@@ -42,11 +42,11 @@
   width: min(320px, 82vw);
   overflow: auto;
   max-height: min(380px, 55vh);
-  background: white;
+  background: var(--paper);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 4px;
-  box-shadow: 0 6px 20px #143d2921;
+  box-shadow: var(--shadow-menu);
 }
 .question-options button {
   width: 100%;
@@ -68,11 +68,11 @@
 }
 .question-options button:hover,
 .question-options button[aria-pressed="true"] {
-  background: #edf5ef;
+  background: var(--hover);
 }
 .weekly-stage.map-screen .knowledge-toolbar {
   padding: 12px 20px 8px;
-  background: white;
+  background: var(--paper);
 }
 .weekly-stage.map-screen .graph-tabs {
   display: none;
@@ -87,7 +87,7 @@
 }
 .week-brand strong {
   font-size: 17px;
-  color: #155340;
+  color: var(--action);
 }
 .week-brand span {
   border-inline: 1px solid var(--border);
@@ -98,20 +98,11 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.weekly-stage .by-week {
-  --swatch0: #2f66ac;
-  --swatch1: #087563;
-  --swatch2: #a85b11;
-  --swatch3: #814ba9;
-  --swatch4: #bd4a39;
-  --swatch5: #217695;
-  --swatch6: #647431;
-}
 .graph-main .by-week .atlas-key {
   padding: 9px 14px;
   min-height: 52px;
   flex: none;
-  background: white;
+  background: var(--paper);
 }
 .week-nav,
 .week-nav > div {
@@ -135,8 +126,8 @@
   flex: none;
 }
 .graph-main .week-nav button[aria-pressed="true"] {
-  background: #195b49;
-  color: white;
+  background: var(--action);
+  color: var(--ink-light);
   box-shadow: none;
   font-weight: 600;
 }
@@ -161,14 +152,6 @@
 .by-week.is-reading .atlas-window {
   overflow: visible;
 }
-.by-week .study-lane {
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--tone) 10%, white) 54px,
-    color-mix(in srgb, var(--tone) 5%, white) 54px
-  );
-  border: none;
-}
 .by-week.daylight .atlas-world button.atlas-heading {
   padding: 0 3px;
   border: none;
@@ -183,48 +166,8 @@
   -webkit-line-clamp: 3;
   line-height: 1.25;
 }
-.by-week .atlas-heading b {
-  background: #ffffffbd;
-  padding: 3px 5px;
-  border-radius: 5px;
-}
 .by-week .atlas-heading svg {
   flex: none;
-}
-.by-week .atlas-world button.graph-node .column-caption {
-  color: #182f33;
-}
-.graph-main .by-week .atlas-world button.graph-node {
-  box-shadow: 0 2px 3px #152a260b;
-  gap: 7px;
-}
-.graph-main .by-week .atlas-world button.graph-node[data-depth="core"] {
-  border-color: #86b6a4;
-}
-.graph-main .by-week.is-reading .atlas-world button.graph-node.connected {
-  box-shadow: 0 0 0 1.5px var(--tone);
-}
-.graph-main .by-week.is-reading .atlas-world button.graph-node.selected {
-  background: #124d40;
-  border-color: #124d40;
-  box-shadow: 0 4px 10px #11453628;
-}
-.graph-main .by-week.is-reading .atlas-world button.graph-node.selected span {
-  color: white;
-  font-weight: 600;
-}
-.by-week.is-reading .graph-node.selected {
-  --review-exam: #ffca70;
-  --review-core: #8aefd2;
-}
-.by-week.is-reading .graph-node.selected .review-mark[data-depth="brief"] {
-  color: white;
-}
-.graph-main
-  .by-week.is-reading
-  .atlas-world
-  button.graph-node.reading:not(.selected) {
-  background: #e5f3eb;
 }
 .by-week.is-reading .atlas-world .atlas-heading {
   opacity: 1;
@@ -236,7 +179,7 @@
   cursor: default;
 }
 .by-week.is-reading .wire.current {
-  stroke: #0f624e;
+  stroke: var(--action);
 }
 .by-week.is-reading .wire.muted {
   opacity: 0.07;
@@ -247,10 +190,10 @@
   padding: 3px 7px;
   font-size: 12px;
   font-weight: 600;
-  color: #12604b;
-  border: 1px solid #b5d4c4;
-  background: white;
-  box-shadow: 0 2px 4px #163f2a0c;
+  color: var(--action);
+  border: 1px solid var(--border);
+  background: var(--paper);
+  box-shadow: var(--shadow-note);
   border-radius: 4px;
   max-width: 186px;
   white-space: nowrap;
@@ -279,7 +222,7 @@
   margin-right: 7px;
 }
 .by-week .atlas-footer {
-  background: white;
+  background: var(--paper);
   flex-wrap: nowrap;
   flex: none;
 }
@@ -295,9 +238,9 @@
   min-height: 0;
   width: clamp(310px, 30%, 402px);
   z-index: 3;
-  border: 1px solid #d0ded8;
-  box-shadow: 0 6px 20px #0729230e;
-  background: white;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sheet);
+  background: var(--paper);
   border-radius: 11px;
   overflow: hidden;
 }
@@ -332,14 +275,14 @@
   min-height: 32px;
   padding: 5px 8px;
   text-align: left;
-  color: #154b42;
+  color: var(--action);
   font-weight: 500;
   font-size: 13px;
 }
 .graph-main
   .week-sheet
   button:not(:disabled):is(:hover, [aria-pressed="true"]) {
-  background: #edf5ef;
+  background: var(--hover);
 }
 .week-reading {
   overflow-y: auto;
@@ -351,13 +294,7 @@
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
-.week-reading h2 {
-  font:
-    600 25px/1.22 Georgia,
-    serif;
-  color: #146253;
-  margin: 0 0 12px;
-}
+
 .week-reading h3 {
   font-size: 14px;
   margin: 3px 0 9px;
@@ -395,7 +332,7 @@
   border-radius: 4px;
 }
 .graph-main .part-tabs button[aria-pressed="true"] {
-  border-color: #146253;
+  border-color: var(--success);
 }
 .graph-main .week-reading .lesson-links button {
   width: 100%;
@@ -502,20 +439,6 @@
 
 .graph-main .by-week .week-nav button:not([aria-pressed="true"]) {
   font-weight: 400;
-}
-.by-week .atlas-world .atlas-heading em {
-  font-weight: 650;
-}
-.graph-main
-  .by-week
-  .atlas-world
-  button.graph-node:not(.selected)
-  .column-caption {
-  color: #172e3d;
-  font-weight: 500;
-}
-.by-week .atlas-world .graph-node:is(.reading, .selected) .column-caption {
-  font-weight: 600;
 }
 .by-week.is-reading .atlas-world .atlas-heading.quiet-lane {
   opacity: 0.3;

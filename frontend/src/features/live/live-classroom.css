@@ -14,9 +14,9 @@
 }
 .live-heading-actions button.primary,
 .live-transcript footer button.primary {
-  background: var(--green);
-  border-color: var(--green);
-  color: #fff;
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--ink-light);
 }
 .live-controls {
   display: flex;
@@ -27,7 +27,7 @@
   font-size: 12px;
 }
 .live-controls > strong {
-  color: #446352;
+  color: var(--action);
   letter-spacing: 1px;
   font-size: 11px;
 }
@@ -66,7 +66,7 @@
   width: 15px;
   height: 15px;
   flex: none;
-  accent-color: var(--green);
+  accent-color: var(--action);
 }
 .live-grid {
   display: grid;
@@ -94,9 +94,9 @@
   margin: 0;
 }
 .live-grid .panel > header span {
-  color: #58746b;
-  background: #eff4f1;
-  border: 1px solid #dce6df;
+  color: var(--muted);
+  background: var(--hover);
+  border: 1px solid var(--border);
   border-radius: 4px;
   padding: 4px 6px;
   font-size: 10px;
@@ -115,7 +115,7 @@
 }
 .live-segment small,
 .live-partial small {
-  color: #79867e;
+  color: var(--muted);
   font-size: 11px;
 }
 .live-segment p {
@@ -189,7 +189,7 @@
 .live-after a {
   display: inline-block;
   margin: 0 17px 18px;
-  color: var(--green);
+  color: var(--action);
   font-weight: 700;
   font-size: 12px;
 }
@@ -200,7 +200,7 @@
   padding: 15px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #fafbf8;
+  background: var(--paper-shade);
 }
 .live-review h3 {
   margin: 0;
@@ -229,10 +229,10 @@
 .live-review button {
   justify-self: start;
   padding: 9px 12px;
-  border: 1px solid var(--green);
+  border: 1px solid var(--action);
   border-radius: 5px;
-  background: var(--green);
-  color: #fff;
+  background: var(--action);
+  color: var(--ink-light);
   font-size: 11px;
   font-weight: 700;
 }
@@ -346,7 +346,7 @@
   align-items: center;
 }
 .class-compose label.study-btn:focus-within {
-  outline: 2px solid var(--green);
+  outline: 2px solid var(--action);
 }
 .class-compose input[type="file"] {
   position: absolute;
@@ -361,7 +361,7 @@
 }
 .class-compose h4 {
   font-size: 12px;
-  color: var(--green);
+  color: var(--action);
   margin: 10px 0 6px;
 }
 .class-compose .live-answer-text {
@@ -370,10 +370,10 @@
 }
 .live-segment p.live-translation {
   font-size: 14px;
-  color: #45685d;
+  color: var(--action);
 }
 .class-review a {
-  color: var(--green);
+  color: var(--action);
   font-weight: 600;
 }
 .live-grid .panel.live-after {
@@ -519,11 +519,11 @@
 }
 .live-segment .turn-meta small {
   font-variant-numeric: tabular-nums;
-  color: #526960;
+  color: var(--muted);
 }
 .live-segment.transcript-target {
-  background: #eff5ef;
-  outline: 1px solid #7a9e89;
+  background: var(--hover);
+  outline: 1px solid var(--focus);
   outline-offset: -1px;
   border-radius: 4px;
   padding-inline: 9px;
@@ -561,13 +561,13 @@
   font-weight: 600;
 }
 .review-tabs button[aria-pressed="true"] {
-  color: var(--green);
-  border-bottom-color: var(--green);
+  color: var(--action);
+  border-bottom-color: var(--action);
 }
 .review-tabs button:hover,
 .recap-toolbar button:hover {
-  color: var(--green);
-  background: #f4f6f3;
+  color: var(--action);
+  background: var(--paper-shade);
 }
 .recap-host {
   min-height: 0;
@@ -628,8 +628,8 @@
   font-variant-numeric: tabular-nums;
 }
 .recap-toolbar button[aria-pressed="true"] {
-  background: #e6f0e9;
-  color: var(--green);
+  background: var(--selected);
+  color: var(--action);
 }
 .recap-footer {
   border-top: 1px solid var(--border);
@@ -691,11 +691,11 @@
   align-items: center;
   gap: 3px;
   justify-content: end;
-  color: #b5bcb6;
+  color: var(--field-border);
 }
 .recap-rating .filled {
-  fill: #c3831e;
-  color: #ad7013;
+  fill: var(--line-pencil);
+  color: var(--exam-ink);
 }
 .recap-entry p {
   margin: 7px 0;
@@ -706,7 +706,7 @@
 }
 .recap-why {
   font-size: 13px;
-  color: #53675e;
+  color: var(--muted);
 }
 .class-review .recap-entry .recap-time {
   font-size: 12px;
@@ -716,7 +716,7 @@
   margin-top: -3px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: var(--green);
+  color: var(--action);
   border: 0;
   background: transparent;
 }
@@ -968,7 +968,7 @@
   background: none;
   padding: 0;
   border: 0;
-  color: var(--green);
+  color: var(--action);
 }
 .class-review .recap-locators .slide-source:hover {
   background: var(--selected);
@@ -998,7 +998,7 @@
 }
 .schedule-line svg,
 .context-line svg {
-  color: var(--green);
+  color: var(--action);
 }
 .schedule-line small {
   margin-left: auto;
@@ -1078,7 +1078,7 @@
 }
 .context-line .study-btn {
   gap: 5px;
-  color: var(--green);
+  color: var(--action);
 }
 @media (max-width: 760px) {
   .schedule-line small {
@@ -1114,3 +1114,10 @@
     font-size: 12px;
   }
 }
+
+.live-transcript-body {background: var(--ruling); background-attachment: local}
+.live-grid :is(.live-transcript,.live-assistant,.live-after,.class-review) > header {background: var(--paper-shade)}
+.live-grid :is(.class-compose article,.live-review) {border-radius: var(--corner-note)}
+.live-grid .live-translation {color: var(--muted)}
+.class-compose article h4 {font:var(--type-label);color:var(--action)}
+.class-compose article .live-answer-text {background:var(--ruling);color:var(--ink)}

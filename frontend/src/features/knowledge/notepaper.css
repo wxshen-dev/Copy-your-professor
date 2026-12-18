@@ -1,0 +1,309 @@
+/* Paper mode shares the same geometry, hit targets and camera as the atlas. */
+.daylight .study-lane {
+  border-radius: var(--corner-page);
+  background: linear-gradient(
+    color-mix(in srgb, var(--wash) 34%, transparent),
+    color-mix(in srgb, var(--wash) 12%, transparent)
+  );
+}
+.daylight .study-lane::before,
+.daylight .study-lane::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.daylight .study-lane::before {
+  inset: 0 0 auto;
+  height: 54px;
+  background: var(--grain), color-mix(in srgb, var(--wash) 58%, transparent);
+  clip-path: var(--torn-edge);
+}
+.daylight .study-lane::after {
+  top: -4px;
+  left: 36%;
+  width: 28%;
+  height: 11px;
+  background: var(--tape);
+  clip-path: var(--torn-edge);
+  transform: rotate(-3deg);
+}
+.daylight .study-lane:nth-child(odd)::after {
+  transform: rotate(3deg);
+}
+.daylight .atlas-world .atlas-heading em,
+.daylight .atlas-world .note-lines {
+  min-width: 0;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: left;
+  text-shadow: none;
+}
+.daylight .atlas-world .atlas-heading em {
+  font: var(--type-lane);
+  letter-spacing: -0.025em;
+}
+.daylight .atlas-heading b {
+  flex: none;
+  font: 400 16px/21px var(--font-hand);
+  width: 21px;
+  border: 1px solid;
+  border-radius: 48% 52% 55% 45%;
+  transform: rotate(4deg);
+  margin-left: auto;
+}
+.daylight .atlas-world :is(em, .note-lines):has(.note-translation),
+.daylight .atlas-world .note-translation {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.daylight .atlas-world .note-translation {
+  color: var(--muted);
+  font: 400 var(--type-caption)/17px var(--font-cn);
+  letter-spacing: normal;
+}
+.daylight .atlas-world em .note-translation {
+  color: inherit;
+}
+.daylight .atlas-heading .lane-question {
+  text-align: left;
+}
+
+/* Pins and marker strokes share a single semantic mapping with the key and detail. */
+:is(.daylight, .week-reading, .review-scroll, .graph-inspector-body)
+  [data-depth="exam"] {
+  --pin: var(--pin-exam);
+  --marker: var(--highlight-exam);
+  --marker-fill: var(--stroke-exam);
+}
+:is(.daylight, .week-reading, .review-scroll, .graph-inspector-body)
+  [data-depth="core"] {
+  --pin: var(--pin-core);
+  --marker: var(--highlight-core);
+  --marker-fill: var(--stroke-core);
+}
+.daylight .review-mark:not([data-depth="brief"]) {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+  background: var(--pin) center / contain no-repeat;
+  filter: var(--shadow-pin);
+  transform: scale(1.4);
+}
+.daylight .review-mark:not([data-depth="brief"]) > * {
+  visibility: hidden;
+}
+.daylight .atlas-world .graph-node .review-mark:not([data-depth="brief"]) {
+  top: -24px;
+  left: -6px;
+  transform: scale(var(--pin-scale));
+}
+.graph-main .daylight .atlas-world button.graph-node {
+  transform: translate(-50%, -50%);
+  justify-content: flex-start;
+  height: 60px;
+  gap: 7px;
+  padding: 8px 10px;
+  overflow: visible;
+  background: var(--grain), var(--map-note);
+  color: var(--tone);
+  border: 1px solid var(--map-note-edge);
+  border-radius: var(--corner-note);
+  box-shadow: var(--shadow-note);
+}
+.daylight .atlas-world .graph-node::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: auto -1px -1px auto;
+  width: 12px;
+  height: 12px;
+  background: var(--fold);
+  border-radius: 6px 0 6px 0;
+  transform-origin: bottom right;
+}
+.graph-main
+  .daylight
+  .atlas-world
+  button.graph-node:is(:hover, :focus-visible, .connected) {
+  border-color: var(--tone);
+  box-shadow:
+    0 0 0 0.5px var(--tone),
+    var(--shadow-lift);
+}
+.graph-main .daylight .atlas-world button.graph-node:is(.reading, .selected) {
+  border-color: var(--action);
+  box-shadow:
+    0 0 0 1px var(--action),
+    var(--shadow-lift);
+}
+.daylight .atlas-world button.graph-node .column-caption {
+  position: relative;
+  min-width: 0;
+  text-align: left;
+  font: var(--type-label);
+  color: var(--ink);
+}
+.daylight .atlas-world .column-caption strong {
+  font: inherit;
+  background: var(--marker-fill, none);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.daylight .selection-ring {
+  position: absolute;
+  pointer-events: none;
+  left: -7px;
+  top: -4px;
+  width: calc(100% + 14px);
+  height: calc(100% + 8px);
+  fill: none;
+  stroke: var(--ring-ink);
+  stroke-linecap: round;
+  stroke-width: 1.6px;
+}
+.graph-main .daylight .week-nav button[aria-pressed="true"] {
+  background: var(--highlight-active);
+  color: var(--action-hover);
+  clip-path: var(--swipe);
+}
+.graph-main .daylight .week-nav button:focus-visible {
+  clip-path: none;
+}
+.by-week.daylight .atlas-footer,
+.graph-main .by-week.daylight .atlas-key {
+  background: var(--grain), var(--paper);
+}
+.by-week.daylight .atlas-footer {
+  position: relative;
+}
+@media (min-width: 1024px) {
+  .by-week.daylight .atlas-footer::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    bottom: 100%;
+    right: 3%;
+    width: 112px;
+    height: 12px;
+    background: url("../../shared/ui/design/art/pens.svg") center / contain
+      no-repeat;
+  }
+}
+.weekly-stage .week-sheet {
+  background: var(--grain), var(--paper);
+  border-radius: var(--corner-page);
+  box-shadow: var(--shadow-sheet);
+}
+.week-sheet > header {
+  background: var(--paper-shade);
+}
+.week-sheet .week-reading,
+.review-scroll {
+  padding-inline: 28px 16px;
+  background: var(--holes), var(--margin), var(--ruling);
+  background-attachment: local;
+}
+.week-reading h2 {
+  position: relative;
+  width: fit-content;
+  margin-bottom: 18px;
+  color: var(--action-hover);
+  font: var(--type-detail);
+}
+.week-reading h2::before {
+  right: 0;
+  background: var(--marker, var(--line-pencil));
+}
+.week-reading h2 .study-translation {
+  font: 500 16px/22px var(--font-cn);
+}
+.week-reading h3,
+.review-scroll h3 {
+  font: var(--type-label);
+  color: var(--ink);
+}
+.week-reading .study-translation {
+  font-family: var(--font-cn);
+}
+.depth-name[data-depth]:not([data-depth="brief"])::before {
+  content: "";
+  display: inline-block;
+  vertical-align: -0.43em;
+  width: 1.65em;
+  height: 1.65em;
+  margin-right: 3px;
+  background: var(--pin) center / contain no-repeat;
+  filter: var(--shadow-pin);
+}
+.week-reading .part-tabs button .study-translation {
+  margin: 0;
+  font-size: var(--type-caption);
+}
+.graph-main .week-reading .part-tabs button[aria-pressed="true"],
+.guided-lesson .option-list button[aria-pressed="true"] {
+  background: var(--selected);
+  border-color: var(--line-pencil);
+  color: var(--ink);
+}
+.week-note {
+  background: var(--grain), var(--note);
+  box-shadow: var(--shadow-note);
+  border-radius: var(--corner-note);
+}
+
+.guided-lesson .option-list b {
+  position: relative;
+}
+.guided-lesson .option-list button[aria-pressed="true"] b::before {
+  content: "";
+  position: absolute;
+  inset: -4px -6px;
+  background: var(--loop) center / 100% 100% no-repeat;
+  pointer-events: none;
+  transform-origin: left;
+}
+
+.daylight.concept-focus .focus-links button,
+.daylight.concept-focus button.focus-anchor {
+  background: var(--grain), var(--map-note);
+  border-color: var(--map-note-edge);
+  border-radius: var(--corner-note);
+  box-shadow: var(--shadow-note);
+  color: var(--ink);
+}
+.daylight.concept-focus
+  :is(.focus-links button, button.focus-anchor)[aria-pressed="true"] {
+  border-color: var(--action);
+  box-shadow:
+    0 0 0 1px var(--action),
+    var(--shadow-lift);
+}
+.daylight.concept-focus :is(.focus-links button, button.focus-anchor) strong {
+  font: var(--type-label);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.graph-inspector-body .concept-title h2 {
+  font: var(--type-section);
+}
+@media (forced-colors: active) {
+  .daylight .review-mark:not([data-depth="brief"]) > * {
+    visibility: visible;
+  }
+  .daylight .review-mark:not([data-depth="brief"]) {
+    background: none;
+    filter: none;
+  }
+  .daylight .selection-ring {
+    stroke: Highlight;
+  }
+}

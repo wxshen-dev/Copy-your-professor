@@ -1,7 +1,7 @@
 .heading-actions { display:flex; align-items:center; gap:9px; }
 .page-heading .heading-actions .primary { margin-top:0; }
-.link-button, .file-action { display:inline-flex; align-items:center; justify-content:center; padding:9px 13px; border:1px solid #d6dcd4; border-radius:5px; background:var(--paper); color:#334c3e; font-size:12px; font-weight:700; cursor:pointer; text-decoration:none; }
-.link-button.primary { background:var(--green); color:white; border-color:var(--green); }
+.link-button, .file-action { display:inline-flex; align-items:center; justify-content:center; padding:9px 13px; border:1px solid var(--field-border); border-radius:5px; background:var(--paper); color:var(--ink); font-size:12px; font-weight:700; cursor:pointer; text-decoration:none; }
+.link-button.primary { background:var(--action); color: var(--ink-light); border-color:var(--action); }
 .file-action input { display:none; }
 .learning-empty {padding:22px; display:flex; align-items:center; flex-wrap:wrap; gap:12px;}
 .learning-empty h2 {margin:0;font-size:17px}
@@ -9,24 +9,24 @@
 
 .learning-notice { color:var(--muted); margin-bottom:12px; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
 .concept-form label, .recall-form label { display:block; font-size:12px; font-weight:700; margin:12px 0; }
-.concept-form input, .concept-form textarea, .recall-form textarea, .recall-form select, .study-card select { display:block; width:100%; margin-top:6px; border:1px solid #d9dfd6; border-radius:5px; background:#fff; padding:10px; font:inherit; color:var(--ink); }
+.concept-form input, .concept-form textarea, .recall-form textarea, .recall-form select, .study-card select { display:block; width:100%; margin-top:6px; border:1px solid var(--border); border-radius:5px; background: var(--paper); padding:10px; font:inherit; color:var(--ink); }
 .concept-form textarea, .recall-form textarea { resize:vertical; line-height:1.5; }
 .panel .passage-row { display:block; width:100%; margin:4px 0; text-align:left; border:1px solid var(--border); border-radius:5px; background:transparent; padding:9px; }
-.panel .passage-row.selected { border-color:#8caa96; background:#f0f5ef; }
+.panel .passage-row.selected { border-color:var(--field-border); background:var(--hover); }
 .panel .concept-row { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--border); border-radius:0; background:transparent; padding:14px 12px; }
-.panel .concept-row.selected, .panel .concept-row:hover { background:#ebf2ec; }
-.status-chip { display:inline-block; width:max-content; padding:3px 7px; border:1px solid #cfe1d4; background:#eaf2ea; color:#285c49; border-radius:4px; font-size:11px; }
-.status-chip.failed, .status-chip.needs_ocr { background:#faf1e2; color:#97612f; border-color:#ead6b8; }
-.status-chip.needs_access, .status-chip.discovered { background:#faf1e2; color:#97612f; border-color:#ead6b8; }
+.panel .concept-row.selected, .panel .concept-row:hover { background:var(--selected); }
+.status-chip { display:inline-block; width:max-content; padding:3px 7px; border:1px solid var(--border); background:var(--hover); color:var(--action); border-radius:4px; font-size:11px; }
+.status-chip.failed, .status-chip.needs_ocr { background:var(--note); color:var(--warning); border-color:var(--folder); }
+.status-chip.needs_access, .status-chip.discovered { background:var(--note); color:var(--warning); border-color:var(--folder); }
 .passage-row { display:block; width:100%; margin:4px 0; text-align:left; border:1px solid var(--border); border-radius:5px; background:transparent; padding:9px; }
-.passage-row.selected { border-color:#8caa96; background:#f0f5ef; }
+.passage-row.selected { border-color:var(--field-border); background:var(--hover); }
 .passage-row span { display:block; margin-top:5px; line-height:1.4; font-size:12px; }
-.source-locator { color:#547563; font-size:11px; font-weight:700; }
+.source-locator { color:var(--muted); font-size:11px; font-weight:700; }
 .knowledge-layout { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(310px,1fr); gap:14px; }
 .knowledge-layout > .panel { padding:18px; }
 .panel-title { display:flex; justify-content:space-between; }
 .concept-row { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--border); background:transparent; padding:14px 12px; }
-.concept-row.selected, .concept-row:hover { background:#ebf2ec; }
+.concept-row.selected, .concept-row:hover { background:var(--selected); }
 .concept-row strong, .concept-row small { display:block; }
 .concept-row small { margin-top:5px; color:var(--muted); }
 .concept-inspector h2, .study-card h2 { font-size:22px; margin:17px 0 13px; }
@@ -39,8 +39,8 @@
 .attempt-row { border-top:1px solid var(--border); padding-top:10px; overflow-wrap:anywhere; }
 .attempt-row small { color:var(--muted); }
 .today-tasks, .today-completed { display:grid; gap:8px; }
-.today-task, .today-completed a { display:flex; justify-content:space-between; gap:10px; padding:10px; border:1px solid var(--border); border-radius:5px; background:#f3f7f2; font-size:12px; }
-.today-task span, .today-completed a { color:#3a684e; }
+.today-task, .today-completed a { display:flex; justify-content:space-between; gap:10px; padding:10px; border:1px solid var(--border); border-radius:5px; background:var(--hover); font-size:12px; }
+.today-task span, .today-completed a { color:var(--action); }
 .today-completed { margin-top:14px; padding-top:13px; border-top:1px solid var(--border); font-size:12px; }
 .canvas-course { display:grid; gap:5px; border-top:1px solid var(--border); padding:11px 0; font-size:12px; }
 .canvas-course span, .canvas-preview span { color:var(--muted); }

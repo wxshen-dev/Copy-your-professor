@@ -43,6 +43,7 @@ import "./knowledge-graph.css";
 import "./course-atlas.css";
 import "./knowledge-review.css";
 import "./weekly-map.css";
+import "./notepaper.css";
 import { useMapScreen } from "./useMapScreen";
 import { Minimize } from "lucide-react";
 
@@ -317,7 +318,12 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
         id: g.id,
         tone,
         name: nameOf(g),
-        subtitle: label(g.subtitle),
+        translatedName:
+          language === "bilingual" && g.title ? pair(g.title).zh : undefined,
+        subtitle: label(g.subtitle, true),
+        description: [label(g.title), label(g.subtitle)]
+          .filter(Boolean)
+          .join(" · "),
         nodes: [],
       }));
     if (graph.nodes.some((n) => n.group_id === null))
@@ -658,6 +664,11 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                 "导入地图 · 课堂陈述和考试重点未经核实",
               )}
             </div>
+          )}
+          {!graph && !error && (
+            <p className="loading" role="status">
+              {t("Loading map…", "正在加载地图…")}
+            </p>
           )}
           {graph && !graph.nodes.length ? (
             <section className="panel learning-empty">

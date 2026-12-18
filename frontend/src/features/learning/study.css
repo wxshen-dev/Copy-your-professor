@@ -60,7 +60,7 @@
 }
 .study-explanations .study-english {
   padding: 10px;
-  background: #f0f3ed;
+  background: var(--paper-shade);
 }
 .study-missing {
   color: var(--muted);
@@ -71,7 +71,7 @@
   font-size: 12px;
 }
 .study-trap strong {
-  color: #8d5e32;
+  color: var(--warning);
 }
 .study-trap p {
   margin: 5px 0 0;
@@ -96,7 +96,7 @@
   display: block;
 }
 .study-signal small {
-  color: #8d5e32;
+  color: var(--warning);
   margin-bottom: 7px;
 }
 .study-signal p {
@@ -105,7 +105,7 @@
 .study-signal blockquote {
   margin: 6px 0;
   padding: 8px;
-  background: #fffefa;
+  background: var(--paper);
 }
 .study-evidence-title {
   display: flex;
@@ -117,7 +117,7 @@
 .study-evidence-title a {
   font-size: 13px;
   font-weight: 600;
-  color: var(--green);
+  color: var(--action);
 }
 .study-related {
   display: flex;
@@ -128,7 +128,7 @@
   font-size: 12px;
 }
 .study-related strong {
-  color: var(--green);
+  color: var(--action);
 }
 .study-related span {
   color: var(--muted);
@@ -211,3 +211,14 @@
 .study-recall-actions {
   margin-left: auto;
 }
+
+.study-card .study-why-matters {
+  font: var(--type-section);
+  color: var(--action);
+}
+.study-card .study-why-matters .study-translation {
+  font: 400 var(--type-body)/var(--leading) var(--font-cn);
+}
+.study-card .study-title-row select {font: var(--type-section)}
+.study-card .study-source-block {border-top: 1px dashed var(--rule)}
+.study-layout .recall-form {background-color: var(--paper-shade)}

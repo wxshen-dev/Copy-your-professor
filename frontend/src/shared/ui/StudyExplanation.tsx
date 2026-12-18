@@ -39,7 +39,7 @@ export function StudyExplanation({
               aria-pressed={i === index}
               onClick={() => setPosition(i)}
             >
-              {label(entry.title)}
+              {prose(entry.title)}
             </button>
           ))}
         </div>

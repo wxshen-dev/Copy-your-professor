@@ -3,6 +3,8 @@ export type MapLane = {
   tone?: number;
   id: number | null;
   name: string;
+  translatedName?: string;
+  description?: string;
   subtitle?: string | null;
   nodes: GraphNode[];
 };

@@ -49,8 +49,13 @@ export function Courses({
     };
     const observer = new ResizeObserver(measure);
     observer.observe(list);
+    // Font metrics can change even when the folder grid itself keeps its width.
+    document.fonts.addEventListener("loadingdone", measure);
     measure();
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", measure);
+    };
   }, [courses, loading]);
 
   const backdrop = useRef<HTMLDivElement>(null);

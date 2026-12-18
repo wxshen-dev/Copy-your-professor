@@ -1,0 +1,118 @@
+/* Feedback is inline. Preserve role, retry action, live regions and measured rows. */
+body
+  :is(
+    .notice,
+    .learning-notice,
+    .form-error,
+    .error-banner,
+    .success-banner,
+    .form-note,
+    .library-loading,
+    .library-empty,
+    .empty-state,
+    .live-empty,
+    .week-empty,
+    .loading,
+    [role="alert"],
+    [role="status"]
+  ):not(button) {
+  overflow-wrap: anywhere;
+}
+body
+  :is(
+    .notice,
+    .learning-notice,
+    .error-banner,
+    .form-error,
+    .success-banner,
+    .error
+  ) {
+  color: var(--muted);
+  font-size: var(--type-control);
+  line-height: var(--leading);
+}
+body :is(.form-error, .error, .error-banner, [role="alert"]) {
+  color: var(--error);
+}
+body .success-banner {
+  color: var(--success);
+}
+body
+  :is(.notice, .learning-notice, .form-error, .error-banner, .success-banner)
+  button:not(.primary) {
+  color: var(--action);
+  background: var(--paper);
+  border: 1px solid var(--field-border);
+  border-radius: var(--corner-control);
+  font-weight: 600;
+}
+body
+  :is(
+    .empty-state,
+    .library-empty,
+    .week-empty,
+    .live-empty,
+    .loading,
+    .library-loading,
+    .learning-empty,
+    .empty-courses,
+    .exam-welcome,
+    .welcome
+  ) {
+  color: var(--muted);
+}
+body :is(.learning-empty, .empty-courses, .exam-welcome, .welcome) :is(h2, h3) {
+  color: var(--ink);
+}
+body
+  :is(.learning-empty, .empty-courses, .welcome, .exam-welcome)
+  :is(h2, h3, strong):first-child::before,
+body
+  :is(
+    .empty-state,
+    .library-empty,
+    .week-empty,
+    .live-empty,
+    .library-loading,
+    .loading,
+    .error-banner,
+    .success-banner,
+    .form-error
+  ):not(:empty, :has(> svg))::before,
+body .content > p[role="status"]::before {
+  content: "";
+  display: inline-block;
+  vertical-align: -0.24em;
+  width: 1.35em;
+  height: 1.35em;
+  flex: none;
+  background: var(--state-art, url("./art/page.svg")) center/contain no-repeat;
+  margin-right: var(--space-2);
+  pointer-events: none;
+}
+.empty-courses,
+.welcome,
+.learning-empty {
+  --state-art: url("./art/stack.svg");
+}
+.exam-welcome {
+  --state-art: url("./art/memo.svg");
+}
+.success-banner {
+  --state-art: url("./art/check.svg");
+}
+.live-empty {
+  --state-art: url("./art/mic.svg");
+}
+.week-empty {
+  --state-art: url("./art/calendar.svg");
+}
+.form-error,
+.error-banner {
+  --state-art: url("./art/attention.svg");
+}
+.library-loading,
+.loading,
+.content > p[role="status"] {
+  --state-art: url("./art/pencil.svg");
+}

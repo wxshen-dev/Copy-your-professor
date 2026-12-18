@@ -32,6 +32,7 @@ import { SettingsPage } from "../features/settings/SettingsPage";
 import "../style.css";
 import "../shared/ui/motion.css";
 import "../shared/ui/indicators.css";
+import "../shared/ui/design/notebook.css";
 
 const KnowledgeGraphPage = lazy(() =>
   import("../features/knowledge/KnowledgeGraphPage").then((module) => ({
@@ -259,7 +260,11 @@ function Workspace() {
         </div>
       </aside>
       <div className="workspace">
-        <main className="content" key={location.pathname}>
+        <main
+          className="content"
+          data-page={location.pathname.slice(1) || "today"}
+          key={location.pathname}
+        >
           {courseError && (
             <div className="error-banner" role="alert">
               {t("Cannot load courses", "无法加载课程")} · {courseError}{" "}

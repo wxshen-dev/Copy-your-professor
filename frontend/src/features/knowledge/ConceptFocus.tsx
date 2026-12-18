@@ -149,7 +149,7 @@ export function ConceptFocus({
               refY="3"
               orient="auto"
             >
-              <path d="M0 0 L6 3 L0 6 Z" fill="#63947f" />
+              <path d="M0 0 L6 3 L0 6 Z" fill="var(--map-link)" />
             </marker>
           </defs>
           {links.map((d, i) => (
@@ -157,7 +157,7 @@ export function ConceptFocus({
               <path
                 d={d}
                 fill="none"
-                stroke="#63947f"
+                stroke="var(--map-link)"
                 strokeWidth={1.4}
                 markerEnd="url(#branch-tip)"
               />
@@ -168,6 +168,7 @@ export function ConceptFocus({
         {column(true)}
         <button
           className={"focus-anchor " + tone(anchor)}
+          title={label(anchor.title)}
           aria-pressed={selected === anchor.id}
           onClick={() => inspect(anchor.id)}
         >

@@ -325,6 +325,7 @@ async function main() {
         const signature = (el) => [
           el.innerHTML,
           getComputedStyle(el).color,
+          getComputedStyle(el).backgroundImage,
           getComputedStyle(el).width,
           getComputedStyle(el).height,
         ];
@@ -354,6 +355,26 @@ async function main() {
         assert.ok(nodes.length);
         for (const node of nodes) assert.deepEqual(node, mark);
       }
+      // Paper stays neutral. Only the text carries the review color.
+      const paper = await page.locator(".graph-node").evaluateAll((cards) =>
+        cards.map((card) => ({
+          depth: card.dataset.depth,
+          face: getComputedStyle(card).background,
+          marker: getComputedStyle(card.querySelector(".note-lines strong"))
+            .backgroundImage,
+        })),
+      );
+      assert.equal(new Set(paper.map((card) => card.face)).size, 1);
+      const fills = ["exam", "core"].map(
+        (depth) => paper.find((card) => card.depth === depth).marker,
+      );
+      assert.notEqual(fills[0], fills[1]);
+      assert.ok(fills.every((value) => value !== "none"));
+      assert.ok(
+        paper
+          .filter((card) => card.depth === "brief")
+          .every((card) => card.marker === "none"),
+      );
       // Dragging a card must pan both axes without opening it, even at fit.
       await page.waitForTimeout(180);
       const beforeDrag = await camera();
@@ -384,6 +405,17 @@ async function main() {
       assert.equal(await page.locator(".week-sheet").count(), 0);
       await root.click();
       await page.locator(".week-sheet .guided-exercise").waitFor();
+      const selected = await root.evaluate((card) => ({
+        pin: card.querySelector(".review-mark").getBoundingClientRect().right,
+        ring: card.querySelector(".selection-ring").getBoundingClientRect()
+          .left,
+        face: getComputedStyle(card).background,
+      }));
+      assert.ok(
+        selected.pin < selected.ring,
+        "A selected title must clear its pin",
+      );
+      assert.equal(selected.face, paper[0].face);
       const position = await root.boundingBox();
       const pane = await page.locator(".week-sheet").boundingBox();
       assert.ok(

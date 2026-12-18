@@ -43,7 +43,7 @@
   border-bottom: 1px solid var(--border);
 }
 .ref-item > svg {
-  color: var(--green);
+  color: var(--action);
   margin-top: 6px;
 }
 .ref-item strong {
@@ -57,7 +57,7 @@
   color: var(--muted);
 }
 .ref-item p span {
-  color: var(--green);
+  color: var(--action);
   font-weight: 600;
 }
 .ref-item .ref-pages {
@@ -77,9 +77,9 @@
 }
 .ref-item a.primary,
 .ref-item button.primary {
-  color: var(--green);
+  color: var(--action);
   background: var(--paper);
-  border-color: #cfdbd3;
+  border-color: var(--border);
 }
 .ref-item a.primary:hover,
 .ref-item button.primary:hover {

@@ -27,9 +27,9 @@
 .practice-workspace textarea {
   display: block;
   width: 100%;
-  border: 1px solid #d9dfd6;
+  border: 1px solid var(--border);
   border-radius: 5px;
-  background: #fffefa;
+  background: var(--paper);
   padding: 11px;
   color: var(--ink);
   font: inherit;
@@ -39,7 +39,7 @@
 }
 .practice-source-note {
   font-size: 12px;
-  color: #8d6944;
+  color: var(--warning);
   margin: 11px 0;
 }
 .practice-kind {
@@ -111,7 +111,7 @@
   margin: 4px 0;
 }
 .practice-step a {
-  color: var(--green);
+  color: var(--action);
 }
 .practice-mistake {
   margin: 15px 0;
@@ -177,7 +177,7 @@
   max-width: var(--form-width);
 }
 .practice-author-tools svg {
-  color: var(--green);
+  color: var(--action);
 }
 .practice-author-tools button {
   min-height: 36px;
@@ -266,3 +266,11 @@
     width: 100%;
   }
 }
+
+.practice-layout .practice-prompt {color: var(--ink);font: var(--type-section)}
+.practice-layout :is(.practice-rubric, .practice-source-note) {border-color: var(--rule)}
+.practice-layout .practice-prompt .study-translation {font: 400 var(--type-body)/var(--leading) var(--font-cn)}
+.practice-layout .practice-empty {background: var(--grain),var(--paper-shade)}
+
+.practice-author-tools strong {font:var(--type-label)}
+.practice-author-tools:has(.lucide-clipboard-check) > .lucide-clipboard-check {width:var(--space-6);height:var(--space-6)}

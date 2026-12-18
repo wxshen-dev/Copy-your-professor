@@ -10,7 +10,7 @@
   margin: auto;
 }
 .new-concept::backdrop {
-  background: #1e362c66;
+  background: var(--backdrop);
 }
 body:has(.new-concept[open]) {
   overflow: hidden;
@@ -84,7 +84,7 @@ body:has(.new-concept[open]) {
 }
 .citation-list button[aria-pressed="true"] {
   background: var(--selected);
-  box-shadow: inset 3px 0 var(--green);
+  box-shadow: inset 3px 0 var(--action);
 }
 .citation-list .source-locator {
   display: block;

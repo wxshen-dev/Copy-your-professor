@@ -4,7 +4,7 @@
   color: var(--ink);
   padding: 0;
   overflow: hidden;
-  box-shadow: 0 12px 44px #16392a24;
+  box-shadow: var(--shadow-modal);
 }
 .material-filters {
   width: min(478px, calc(100vw - 24px));
@@ -30,7 +30,7 @@
   flex-direction: column;
 }
 .organize-dialog::backdrop {
-  background: #17281f55;
+  background: var(--backdrop);
 }
 .organize-dialog header,
 .organize-actions,
@@ -70,7 +70,7 @@
   font-weight: 600;
   letter-spacing: normal;
   text-transform: none;
-  color: var(--green);
+  color: var(--action);
 }
 .category-menu summary {
   display: flex;
@@ -93,7 +93,7 @@
   border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--paper);
-  box-shadow: 0 6px 18px #24382914;
+  box-shadow: var(--shadow-menu);
 }
 .source-library .category-menu button {
   width: 100%;
@@ -126,8 +126,8 @@
   padding: 10px 20px;
 }
 .organize-dialog .organize-note {
-  background: #f3f5ef;
-  color: var(--green);
+  background: var(--paper-shade);
+  color: var(--action);
 }
 .organize-analysis .organize-note {
   padding: 13px;
@@ -155,7 +155,7 @@
   line-height: 1.5;
 }
 .organize-dialog input[type="checkbox"] {
-  accent-color: var(--green);
+  accent-color: var(--action);
   width: 15px;
   height: 15px;
   flex: none;
@@ -167,7 +167,7 @@
 .organize-dialog select {
   min-width: 0;
   width: 100%;
-  border: 1px solid #d6dcd4;
+  border: 1px solid var(--field-border);
   border-radius: 5px;
   background: var(--paper);
   padding: 9px;
@@ -261,7 +261,7 @@
   align-items: center;
   gap: 7px;
   flex-wrap: wrap;
-  color: var(--green);
+  color: var(--action);
 }
 .library-tools .facets-button {
   height: 36px;
@@ -269,15 +269,15 @@
 }
 .library-tools .facets-button[aria-pressed="true"] {
   background: var(--selected);
-  color: var(--green);
+  color: var(--action);
 }
 .source-library button.purpose-button {
   position: static;
   max-width: min(36%, 174px);
   padding: 5px 8px;
-  color: var(--green);
+  color: var(--action);
   font-size: 12px;
-  border: 1px solid #d6dcd4;
+  border: 1px solid var(--field-border);
   background: var(--paper);
   border-radius: 5px;
 }

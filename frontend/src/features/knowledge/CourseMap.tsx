@@ -173,8 +173,8 @@ export function CourseMap({
   filter: string;
   onReview: (mode: "exam" | "core") => void;
 }) {
-  const { t } = useLanguage();
-  const { label } = useMapText();
+  const { t, language } = useLanguage();
+  const { label, pair } = useMapText();
   const names = useEvidenceLabels();
   const drag = useRef<
     (Point & { id: number; left: number; top: number }) | null
@@ -552,16 +552,26 @@ export function CourseMap({
                     }}
                     disabled={!!root}
                     onClick={() => goToGroup(r)}
-                    title={[r.lane.name, r.lane.subtitle]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    title={
+                      r.lane.description ||
+                      [r.lane.name, r.lane.subtitle].filter(Boolean).join(" · ")
+                    }
                   >
                     {week ? (
                       <LaneIcon index={tone(r)} />
                     ) : (
                       <small>{String(r.index + 1).padStart(2, "0")}</small>
                     )}
-                    <em>{r.lane.name.replace(/ and /gi, " & ")}</em>
+                    <em>
+                      {r.lane.name.replace(/ and /gi, " & ")}
+                      {light &&
+                        r.lane.translatedName &&
+                        r.lane.translatedName !== r.lane.name && (
+                          <span className="note-translation" lang="zh-CN">
+                            {r.lane.translatedName}
+                          </span>
+                        )}
+                    </em>
                     {light && <b>{r.lane.nodes.length}</b>}
                     {light && r.lane.subtitle && (
                       <span className="lane-question">{r.lane.subtitle}</span>
@@ -576,6 +586,8 @@ export function CourseMap({
                   const keyPoint = tier === "E3" || tier === "exam";
                   const isMajor = keyPoint || hubs.has(n.id) || related(n.id);
                   const caption = captionFor(n);
+                  const translation =
+                    language === "bilingual" ? pair(n.title).zh : "";
                   const markerLabel = showDepth
                     ? depthLabels[depth]
                     : tier !== "E0"
@@ -629,7 +641,28 @@ export function CourseMap({
                       )}
                       {light ? (
                         <span className="atlas-name column-caption">
-                          {caption}
+                          <span className="note-lines">
+                            <strong>{caption}</strong>
+                            {translation && translation !== caption && (
+                              <span className="note-translation" lang="zh-CN">
+                                {translation}
+                              </span>
+                            )}
+                          </span>
+                          {active === n.id && (
+                            <svg
+                              className="selection-ring"
+                              aria-hidden="true"
+                              viewBox="0 0 160 48"
+                              preserveAspectRatio="none"
+                            >
+                              <path
+                                pathLength="1"
+                                vectorEffect="non-scaling-stroke"
+                                d="M18 4 Q70 1 148 3 Q158 3 157 15 L158 34 Q158 45 148 45 Q67 47 12 45 Q2 45 3 34 L2 16 Q1 2 12 3 L35 3.5"
+                              />
+                            </svg>
+                          )}
                         </span>
                       ) : show ? (
                         <span

@@ -47,9 +47,9 @@
   justify-content: center;
 }
 .week-controls button[aria-pressed="true"] {
-  background: var(--green);
-  color: white;
-  border-color: var(--green);
+  background: var(--action);
+  color: var(--ink-light);
+  border-color: var(--action);
 }
 .class-list {
   max-height: 432px;
@@ -65,8 +65,7 @@
   border-top: 1px solid var(--border);
 }
 .class-row[data-picked="true"] {
-  background: #e7f1ea;
-  box-shadow: inset 3px 0 var(--green);
+  background: var(--note);
 }
 .class-row .class-pick {
   flex: 1;
@@ -87,11 +86,11 @@
   font-weight: 400;
 }
 .class-row .class-pick:hover {
-  background: #26584609;
+  background: var(--hover);
 }
 .class-week {
   font-weight: 700;
-  color: var(--green);
+  color: var(--action);
 }
 .class-date,
 .class-time,
@@ -113,7 +112,7 @@
   font-weight: 600;
 }
 .class-now {
-  color: var(--green);
+  color: var(--action);
   font-size: 12px;
 }
 .week-empty {
@@ -174,6 +173,7 @@
   background: none;
   color: var(--error);
   font-size: inherit;
+  line-height: 1.35;
   text-decoration: underline;
   border: 0;
   padding: 0;
@@ -375,4 +375,42 @@
   .live-preparation .session-ready .link-button {
     flex: 1 1 auto;
   }
+}
+
+.content .live-preparation .session-setup.panel {
+  background: var(--grain), linear-gradient(110deg, var(--note), var(--paper));
+}
+.setup-title .class-subject strong {font: var(--type-section)}
+.week-schedule .schedule-tools {background-color: var(--paper-shade)}
+.class-list .class-week {
+  position: relative;
+  justify-self: start;
+  font: var(--type-label);
+  text-align: center;
+}
+.class-row[data-picked="true"] .class-week::before {
+  content: "";
+  position: absolute;
+  inset: -4px -10px;
+  background: var(--loop) center/100% 100% no-repeat;
+  pointer-events: none;
+}
+.class-row .class-topic {
+  width: fit-content;
+  max-width: 100%;
+  position: relative;
+  isolation: isolate;
+}
+@media (max-width: 620px) {
+  .class-row[data-picked="true"] .class-week::before {inset: -3px -5px}
+}
+.class-row[data-picked="true"] .class-topic::before {
+  content: "";
+  position: absolute;
+  inset: 35% 0 0;
+  clip-path: var(--swipe);
+  background: var(--highlight-active);
+  pointer-events: none;
+  z-index: -1;
+  transform-origin: left;
 }

@@ -129,7 +129,7 @@ export function WeeklyDetail({
             </button>
           )
         )}
-        <h2>{label(node.title)}</h2>
+        <h2 data-depth={depth}>{prose(node.title)}</h2>
         {guide ? (
           <Depth guide={guide} />
         ) : (
