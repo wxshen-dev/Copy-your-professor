@@ -10,6 +10,13 @@ frontend/node_modules/
 frontend/dist/
 *.tsbuildinfo
 data/
+/AGENTS.md
+/qa/architecture-notes.local.md
+/qa/architecture-refactor.md
+/qa/phase-[0-8].md
+/qa/phase0_feasibility.py
+/qa/extract_reference_map.py
+/qa/load_reference_fixture.py
 qa/frontend/*.png
 qa/frontend/**/*.png
 /qa/fixtures/
@@ -23,6 +30,6 @@ qa/frontend/**/*.png
 /frontend/public/reference/
 /Copy_Your_Professor_Design_Package_v0.5.zip
 /Copy_Your_Professor_Prototype_v0.4.html
-/IST501A_Final_Concept_Map_v4.html
+/*_Concept_Map_*.html
 /README.txt
 
