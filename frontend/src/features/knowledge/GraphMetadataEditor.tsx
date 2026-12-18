@@ -1,3 +1,5 @@
+import {useMapText} from "../../shared/ui/MapLanguage";
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   api,
@@ -17,6 +19,9 @@ export function GraphMetadataEditor({
   selectedId: number | null;
   onSaved: () => void;
 }) {
+  const { t } = useLanguage();
+  const {label}=useMapText();
+
   const [groupId, setGroupId] = useState<number | null>(
     graph.groups[0]?.id ?? null,
   );
@@ -29,7 +34,7 @@ export function GraphMetadataEditor({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
+
   const [allEvidence, setAllEvidence] = useState<EvidenceRecord[]>([]);
   const [attached, setAttached] = useState<EvidenceRecord[]>([]);
   const [evidenceId, setEvidenceId] = useState("");
@@ -56,7 +61,7 @@ export function GraphMetadataEditor({
     setRelationLabel(relation?.label ?? "");
   }, [graph, selectedId, relationId]);
   useEffect(() => {
-    if (!open || relationId === null) return;
+    if (relationId === null) return;
     let live = true;
     Promise.all([
       api.evidence(course.id, evidenceOffset),
@@ -73,7 +78,7 @@ export function GraphMetadataEditor({
     return () => {
       live = false;
     };
-  }, [open, relationId, course.id, evidenceOffset, evidenceRevision]);
+  }, [relationId, course.id, evidenceOffset, evidenceRevision]);
 
   async function saveGroup(event: FormEvent) {
     event.preventDefault();
@@ -87,7 +92,7 @@ export function GraphMetadataEditor({
         subtitle: groupSubtitle.trim() || null,
         position: groupPosition,
       });
-      setNotice("Group changes saved.");
+      setNotice(t("Group changes saved.", "已保存分组。"));
       onSaved();
     } catch (issue) {
       setError((issue as Error).message);
@@ -106,7 +111,7 @@ export function GraphMetadataEditor({
         relation_type: relationType,
         label: relationLabel.trim(),
       });
-      setNotice("Relation changes saved.");
+      setNotice(t("Relation changes saved.", "已保存关系。"));
       onSaved();
     } catch (issue) {
       setError((issue as Error).message);
@@ -123,7 +128,7 @@ export function GraphMetadataEditor({
       await api.linkRelationEvidence(course.id, relationId, Number(evidenceId));
       setEvidenceId("");
       setEvidenceRevision((value) => value + 1);
-      setNotice("Evidence linked to relation.");
+      setNotice(t("Evidence linked to relation.", "已关联证据。"));
     } catch (issue) {
       setError((issue as Error).message);
     } finally {
@@ -138,7 +143,7 @@ export function GraphMetadataEditor({
     try {
       await api.unlinkRelationEvidence(course.id, relationId, id);
       setEvidenceRevision((value) => value + 1);
-      setNotice("Evidence link removed.");
+      setNotice(t("Evidence link removed.", "已移除关联。"));
     } catch (issue) {
       setError((issue as Error).message);
     } finally {
@@ -146,31 +151,27 @@ export function GraphMetadataEditor({
     }
   }
   return (
-    <details
-      className="panel graph-editor"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary>Edit groups and relation labels</summary>
+    <>
       <div className="graph-editor-grid">
         <form onSubmit={(event) => void saveGroup(event)}>
-          <h3>Group details</h3>
+          <h3>{t("Group details", "分组详情")}</h3>
           {graph.groups.length ? (
             <>
               <label>
-                Group
+                {t("Group", "分组")}
                 <select
                   value={groupId ?? ""}
                   onChange={(event) => setGroupId(Number(event.target.value))}
                 >
                   {graph.groups.map((group) => (
                     <option key={group.id} value={group.id}>
-                      {group.title}
+                      {label(group.title)}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
-                Title
+                {t("Title", "标题")}
                 <input
                   required
                   maxLength={240}
@@ -179,7 +180,7 @@ export function GraphMetadataEditor({
                 />
               </label>
               <label>
-                Subtitle
+                {t("Subtitle", "副标题")}
                 <input
                   maxLength={240}
                   value={groupSubtitle}
@@ -187,7 +188,7 @@ export function GraphMetadataEditor({
                 />
               </label>
               <label>
-                Position
+                {t("Position", "位置")}
                 <input
                   type="number"
                   min={0}
@@ -198,19 +199,19 @@ export function GraphMetadataEditor({
                 />
               </label>
               <button className="primary" disabled={busy || !groupTitle.trim()}>
-                Save group
+                {t("Save group", "保存分组")}
               </button>
             </>
           ) : (
-            <p>No groups yet. Add one above.</p>
+            <p>{t("No groups yet. Add one above.", "请先添加分组。")}</p>
           )}
         </form>
         <form onSubmit={(event) => void saveRelation(event)}>
-          <h3>Selected concept relation</h3>
+          <h3>{t("Selected concept relation", "当前概念的关联")}</h3>
           {relations.length ? (
             <>
               <label>
-                Relation
+                {t("Relation", "关系")}
                 <select
                   value={relationId ?? ""}
                   onChange={(event) =>
@@ -233,21 +234,27 @@ export function GraphMetadataEditor({
                 </select>
               </label>
               <label>
-                Type
+                {t("Type", "类型")}
                 <select
                   value={relationType}
                   onChange={(event) => setRelationType(event.target.value)}
                 >
-                  <option value="reference_relation">Reference relation</option>
-                  <option value="leads_to">Leads to</option>
-                  <option value="prerequisite">Prerequisite</option>
-                  <option value="supports">Supports</option>
-                  <option value="contrasts">Contrasts</option>
-                  <option value="applies_to">Applies to</option>
+                  <option value="reference_relation">
+                    {t("Reference relation", "参考关系")}
+                  </option>
+                  <option value="leads_to">{t("Leads to", "指向")}</option>
+                  <option value="prerequisite">
+                    {t("Prerequisite", "前提")}
+                  </option>
+                  <option value="supports">{t("Supports", "支持")}</option>
+                  <option value="contrasts">{t("Contrasts", "对比")}</option>
+                  <option value="applies_to">
+                    {t("Applies to", "适用于")}
+                  </option>
                 </select>
               </label>
               <label>
-                Label
+                {t("Label", "说明")}
                 <input
                   maxLength={160}
                   value={relationLabel}
@@ -255,29 +262,25 @@ export function GraphMetadataEditor({
                 />
               </label>
               <button className="primary" disabled={busy}>
-                Save relation
+                {t("Save relation", "保存关系")}
               </button>
             </>
           ) : (
-            <p>Select a concept with a relation. You can add one above.</p>
+            <p>{t("No relation selected.", "未选择关系")}</p>
           )}
         </form>
         <div className="graph-relation-evidence">
-          <h3>Relation evidence</h3>
+          <h3>{t("Relation evidence", "关系证据")}</h3>
           {relationId === null ? (
-            <p>Select a related concept first.</p>
+            <p>{t("Select a related concept first.", "请先选择相关概念。")}</p>
           ) : (
             <>
-              <p>
-                Attach a registered source claim to the selected directed
-                relation.
-              </p>
               <select
-                aria-label="Evidence to attach"
+                aria-label={t("Evidence to attach", "待关联的证据")}
                 value={evidenceId}
                 onChange={(event) => setEvidenceId(event.target.value)}
               >
-                <option value="">Choose evidence</option>
+                <option value="">{t("Choose evidence", "选择证据")}</option>
                 {allEvidence
                   .filter(
                     (item) => !attached.some((link) => link.id === item.id),
@@ -292,7 +295,7 @@ export function GraphMetadataEditor({
                 onClick={() => void attachEvidence()}
                 disabled={busy || !evidenceId}
               >
-                Attach evidence
+                {t("Attach evidence", "关联证据")}
               </button>
               {evidenceTotal > 100 && (
                 <div className="lens-pagination">
@@ -302,7 +305,7 @@ export function GraphMetadataEditor({
                       setEvidenceOffset(Math.max(0, evidenceOffset - 100))
                     }
                   >
-                    Previous
+                    {t("Previous", "上一页")}
                   </button>
                   <span>
                     {evidenceOffset + 1}–
@@ -313,7 +316,7 @@ export function GraphMetadataEditor({
                     disabled={evidenceOffset + 100 >= evidenceTotal}
                     onClick={() => setEvidenceOffset(evidenceOffset + 100)}
                   >
-                    Next
+                    {t("Next", "下一页")}
                   </button>
                 </div>
               )}
@@ -329,7 +332,7 @@ export function GraphMetadataEditor({
                     onClick={() => void detachEvidence(item.id)}
                     disabled={busy}
                   >
-                    Remove
+                    {t("Remove", "移除")}
                   </button>
                 </div>
               ))}
@@ -347,6 +350,6 @@ export function GraphMetadataEditor({
           {notice}
         </div>
       )}
-    </details>
+    </>
   );
 }

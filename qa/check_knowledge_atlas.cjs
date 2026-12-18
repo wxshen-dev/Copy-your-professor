@@ -1,0 +1,441 @@
+// All API responses are local synthetic fixtures. No class content or providers.
+const { chromium } = require("../frontend/node_modules/playwright-core");
+const assert = require("node:assert/strict");
+const url = "http://127.0.0.1:5173";
+const sizes = [
+  [1440, 900],
+  [1024, 768],
+  [390, 844],
+  [1920, 911],
+];
+function fixture(count) {
+  const groups = Array.from({ length: Math.min(count, 7) }, (_, i) => ({
+    id: i + 1,
+    title: i ? "Theme " + i : "A" + "long".repeat(45),
+  }));
+  const nodes = Array.from({ length: count }, (_, i) => ({
+    id: i + 1,
+    group_id: groups[i % groups.length].id,
+    title:
+      i === 0 ? "A" : i === 1 ? "Z".repeat(220) : "Common prefix · Method " + i,
+    evidence_level:
+      i % 5 === 0 ? "E3" : i % 3 === 0 ? "E2" : i === 2 ? "E1" : "E0",
+    assessment_scope: "unknown",
+    summary: "An example for layout testing.",
+    provenance: "student",
+    signal:
+      i === 1
+        ? {
+            signal_type: "exam_related",
+            evidence_level: "E0",
+            title: "Explain the difference",
+            quote: "Sample",
+            verification: count === 100 ? "verified" : "unverified",
+            rationale: "Distinguish the two cases.",
+            source_title: "Sample source",
+          }
+        : null,
+  }));
+  const relations = nodes.slice(1).map((n, i) => ({
+    id: i + 1,
+    source_id: i + 1,
+    target_id: i + 2,
+    label: "Leads to",
+  }));
+  const routes = count
+    ? [
+        {
+          id: 1,
+          title: "How does one change lead to another?",
+          steps: nodes.slice(0, 4).map((n) => ({ id: n.id, concept_id: n.id })),
+        },
+      ]
+    : [];
+  return { groups, nodes, relations, routes, truncated: {} };
+}
+async function main() {
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  try {
+    const page = await browser.newPage({
+      reducedMotion: "reduce",
+      hasTouch: true,
+    });
+    page.setDefaultTimeout(5000);
+    let data,
+      mode = "en";
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route(url + "/api/**", (r) => {
+      const path = new URL(r.request().url()).pathname.slice(4);
+      const reply = (json) => r.fulfill({ json });
+      if (r.request().method() !== "GET") throw Error("Unexpected write");
+      if (path === "/settings") return reply({ display_language: mode });
+      if (path === "/courses")
+        return reply({ items: [{ id: 1, name: "Atlas test" }], total: 1 });
+      if (path.endsWith("/graph")) return reply(data);
+      if (path.endsWith("/map-labels")) return reply({ A: { zh: "主题甲" } });
+      if (path.includes("/concepts/"))
+        return reply({
+          ...data.nodes[Number(path.split("/").pop()) - 1],
+          translations: {},
+          explanation_parts: [],
+        });
+      return reply({});
+    });
+    const atlas = page.locator(".course-atlas"),
+      screen = page.locator(".screen-toggle");
+    const camera = () =>
+      atlas.evaluate((el) => [
+        el.scrollLeft,
+        el.scrollTop,
+        document.querySelector(".zoom-tools output").textContent,
+      ]);
+    const check = async () => {
+      await page.waitForTimeout(120);
+      const geometry = await page.evaluate(() => {
+        const labels = Array.from(document.querySelectorAll(".atlas-name")).map(
+          (el) => el.getBoundingClientRect(),
+        );
+        const hits = labels.some((r, i) =>
+          labels
+            .slice(i + 1)
+            .some(
+              (b) =>
+                b.right > r.left + 1 &&
+                b.left < r.right - 1 &&
+                b.bottom > r.top + 1 &&
+                b.top < r.bottom - 1,
+            ),
+        );
+        const b = document
+          .querySelector(".screen-toggle")
+          .getBoundingClientRect();
+        return [
+          document.documentElement.scrollWidth <= innerWidth,
+          !hits,
+          b.right <= innerWidth,
+          b.bottom <= innerHeight + 1,
+        ];
+      });
+      assert.deepEqual(geometry, [true, true, true, true]);
+    };
+    for (const n of [10, 100]) {
+      data = fixture(n);
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        await page.goto(url + "/knowledge");
+        await atlas.waitFor();
+        assert.equal(await page.locator(".graph-node").count(), n);
+        assert.match(
+          await page.locator("#map-concept-2").getAttribute("aria-label"),
+          /Exam lead/,
+        );
+        await check();
+        const surface = page.locator(".atlas-surface");
+        assert.doesNotMatch(await surface.textContent(), /[★☆]/);
+        // The evidence-only atlas has its own key, with no unmatched depth icons.
+        assert.equal(await surface.locator(".review-mark").count(), 0);
+        const diameters = await surface.evaluate((el) =>
+          ["E3", "E2", "E1"].map(
+            (k) =>
+              el
+                .querySelector(".graph-node [data-emphasis=" + k + "]")
+                .getBoundingClientRect().width,
+          ),
+        );
+        assert.ok(
+          diameters[0] >= diameters[1] * 1.6 &&
+            diameters[1] >= diameters[2] * 1.4,
+        );
+        assert.equal(
+          await page
+            .locator("#map-concept-2 i")
+            .evaluate((el) => getComputedStyle(el).borderStyle),
+          "dashed",
+        );
+        await page.locator(".atlas-key button").first().click();
+        assert.equal(
+          await page.locator(".graph-node:not(.dim)").count(),
+          n / 5,
+        );
+        await page.locator(".atlas-key button").first().click();
+        await page.getByRole("button", { name: "Zoom in" }).click();
+        await atlas.evaluate((el) => el.scrollTo(41, 74));
+        const before = await camera();
+        await screen.click();
+        await page.locator(".map-screen").waitFor();
+        await check();
+        await page
+          .locator(".atlas-questions select")
+          .selectOption({ index: 1 });
+        assert.equal(await page.locator(".graph-node sup").count(), 4);
+        await page
+          .locator(".atlas-questions select")
+          .selectOption({ index: 0 });
+        await screen.click();
+        await page.locator(".map-screen").waitFor({ state: "detached" });
+        await page.waitForTimeout(160);
+        assert.deepEqual(await camera(), before);
+        const node = page.locator("#map-concept-2");
+        await screen.click();
+        await page.locator(".map-screen").waitFor();
+        await page.getByRole("tab", { name: "Outline" }).click();
+        await page.getByRole("tab", { name: "Map", exact: true }).click();
+        await node.click();
+        await page.locator(".screen-exit").click();
+        await page.locator(".map-screen").waitFor({ state: "detached" });
+        await page.getByRole("button", { name: "Back to map" }).click();
+        await page.waitForTimeout(200);
+        assert.deepEqual(await camera(), before);
+        await page.locator("#map-concept-1").click();
+        await page.locator(".concept-stars").waitFor();
+        assert.equal(await page.locator(".concept-stars").innerText(), "★★★");
+        await page.getByRole("button", { name: "Back to map" }).click();
+        await node.scrollIntoViewIfNeeded();
+        const last = await camera();
+        await node.hover();
+        assert.equal(await page.locator(".focus-anchor").count(), 0);
+        await node.press("Enter");
+        await page.locator(".course-evidence").waitFor();
+        assert.match(await page.locator(".concept-stars").innerText(), /☆☆☆/);
+        await page.locator(".focus-links button").first().click();
+        assert.equal(
+          (await page.locator(".focus-anchor strong").innerText()).length,
+          220,
+        );
+        await page.keyboard.press("Escape");
+        await page.locator("#map-concept-2.selected:focus").waitFor();
+        assert.deepEqual(await camera(), last);
+        assert.equal(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          true,
+        );
+        console.log(width, n, "OK");
+      }
+    }
+    for (mode of ["zh", "bilingual"]) {
+      await page.goto(url + "/knowledge");
+      await atlas.waitFor();
+      await check();
+      assert.match(
+        await page.locator("#map-concept-1").getAttribute("aria-label"),
+        /主题甲/,
+      );
+    }
+    mode = "en";
+    data = fixture(12);
+    const pair = (en) => ({ en, zh: "临时示例" });
+    const node = data.nodes[1];
+    node.guide = {
+      depth: "exam",
+      basis: "assessment",
+      reason: pair("Use the distinction in a fresh situation."),
+    };
+    node.study_guide = {
+      ...node.guide,
+      class_case: pair("The class compared two samples."),
+      scenario: pair("Compare the two observation sites."),
+      reasoning: pair("Consider selection."),
+      exercise: {
+        mode: "choice",
+        correct: 1,
+        prompt: pair("Which one is representative?"),
+        options: [
+          { label: pair("A"), feedback: pair("Check the sampling frame.") },
+          { label: pair("B"), feedback: pair("The frame matches.") },
+        ],
+      },
+    };
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 850 });
+      await page.goto(url + "/knowledge");
+      await page.locator('.open-review[data-tier="exam"]').click();
+      assert.doesNotMatch(
+        await page.locator(".review-scroll").innerText(),
+        /Sample/,
+      );
+      const row = page
+        .locator(".review-scroll article")
+        .filter({ hasText: "fresh situation" });
+      await row.getByRole("button", { name: "Sources" }).click();
+      await page.locator(".review-quote").waitFor();
+      await page.keyboard.press("Escape");
+      await row.locator("button.primary").click();
+      await page.locator(".guided-exercise").waitFor();
+      assert.doesNotMatch(
+        await page.locator(".graph-inspector").innerText(),
+        /Sample/,
+      );
+      await page.locator(".original-trigger").click();
+      assert.match(await page.locator(".review-quote").innerText(), /Sample/);
+      await page.keyboard.press("Escape");
+      await page.locator(".option-list button").first().click();
+      assert.match(
+        await page.locator(".guide-response").innerText(),
+        /Try|Think again/,
+      );
+      const size = await page
+        .locator(".guide-response")
+        .evaluate((el) => el.clientHeight);
+      await page.locator(".option-list button").last().click();
+      assert.match(
+        await page.locator(".guide-response").innerText(),
+        /Correct/,
+      );
+      assert.equal(
+        await page.locator(".guide-response").evaluate((el) => el.clientHeight),
+        size,
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await page.keyboard.press("Escape");
+      await atlas.waitFor();
+    }
+    // Week navigation must never replace the graph with a newly centered mini-map.
+    data.weeks = [
+      { day: "2025-12-22", ids: [1, 2, 3, 4] },
+      { day: "2026-01-05", ids: [2, 3, 5] },
+    ];
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({ width, height: 850 });
+      await page.goto(url + "/knowledge");
+      const days = page.locator(".week-nav button[aria-pressed]");
+      await days.first().waitFor();
+      assert.equal(await days.count(), 3);
+      assert.match(await days.nth(1).innerText(), /2025/);
+      await days.nth(1).click();
+      assert.equal(await page.locator(".graph-node").count(), 4);
+      // Review controls, concepts and key must agree even for unverified leads.
+      const marks = await page.locator(".by-week").evaluate((map) => {
+        const signature = (el) => [
+          el.innerHTML,
+          getComputedStyle(el).color,
+          getComputedStyle(el).width,
+          getComputedStyle(el).height,
+        ];
+        return ["exam", "core"].map((depth) => {
+          const button = map.querySelector(
+            `.open-review[data-tier="${depth}"]`,
+          );
+          const key = map.querySelector(`.week-legend [data-depth="${depth}"]`);
+          const cards = map.querySelectorAll(
+            `.graph-node[data-depth="${depth}"]`,
+          );
+          return {
+            mark: signature(button.querySelector(".review-mark")),
+            key: signature(key),
+            nodes: Array.from(cards, (card) =>
+              signature(card.querySelector(".review-mark")),
+            ),
+            top: button.getBoundingClientRect().top,
+          };
+        });
+      });
+      assert.equal(marks[0].top, marks[1].top);
+      assert.notEqual(marks[0].mark[0], marks[1].mark[0]);
+      assert.notEqual(marks[0].mark[1], marks[1].mark[1]);
+      for (const { mark, key, nodes } of marks) {
+        assert.deepEqual(mark, key);
+        assert.ok(nodes.length);
+        for (const node of nodes) assert.deepEqual(node, mark);
+      }
+      // Dragging a card must pan both axes without opening it, even at fit.
+      await page.waitForTimeout(180);
+      const beforeDrag = await camera();
+      const first = await page.locator(".graph-node").first().boundingBox();
+      const x = first.x + first.width / 2,
+        y = first.y + first.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 42, y + 31, { steps: 4 });
+      const moved = await camera();
+      assert.deepEqual(moved, [
+        beforeDrag[0] - 42,
+        beforeDrag[1] - 31,
+        beforeDrag[2],
+      ]);
+      await page.mouse.move(x - 20, y - 15, { steps: 4 });
+      assert.deepEqual(await camera(), [
+        beforeDrag[0] + 20,
+        beforeDrag[1] + 15,
+        beforeDrag[2],
+      ]);
+      await page.mouse.move(x, y);
+      await page.mouse.up();
+      assert.deepEqual(await camera(), beforeDrag);
+      assert.equal(await page.locator(".week-sheet").count(), 0);
+      const root = page.locator("#map-concept-2");
+      await root.hover();
+      assert.equal(await page.locator(".week-sheet").count(), 0);
+      await root.click();
+      await page.locator(".week-sheet .guided-exercise").waitFor();
+      const position = await root.boundingBox();
+      const pane = await page.locator(".week-sheet").boundingBox();
+      assert.ok(
+        position.x + position.width <= pane.x ||
+          position.x >= pane.x + pane.width ||
+          position.y + position.height <= pane.y,
+      );
+      await page.locator(".lesson-links:last-child button").first().click();
+      assert.deepEqual(await root.boundingBox(), position);
+      await page.locator(".week-return").click();
+      await page
+        .locator(".lesson-links")
+        .first()
+        .locator("button")
+        .last()
+        .click();
+      assert.equal(await page.locator(".graph-node").count(), 3);
+      await page.locator(".week-sheet header button").first().click();
+      assert.equal(await days.nth(1).getAttribute("aria-pressed"), "true");
+      assert.deepEqual(await root.boundingBox(), position);
+      await page.keyboard.press("Escape");
+      assert.equal(await page.locator(".week-sheet").count(), 0);
+      await page.locator(".question-trigger").click();
+      await page.locator(".question-options button").first().click();
+      await page.locator(".week-steps button").last().click();
+      assert.match(await page.locator(".week-steps").innerText(), /2 *\/ *4/);
+      await page.keyboard.press("Escape");
+      await days.first().click();
+      assert.equal(await page.locator(".graph-node").count(), 12);
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      console.log("weekly", width, "OK");
+    }
+    // Saved lessons have distinct IDs even for identical titles.
+    data = fixture(4);
+    data.nodes[1].review_scope = "overview";
+    data.nodes[2].review_scope = "2026-04-01";
+    data.nodes[3].review_scope = "2026-04-08";
+    data.weeks = [
+      { day: "2026-04-01", ids: [3] },
+      { day: "2026-04-08", ids: [4] },
+    ];
+    data.review_links = [{ source_id: 2, target_id: 4 }];
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(url + "/knowledge");
+    await page.locator("#map-concept-1").waitFor();
+    assert.equal(await page.locator(".graph-node").count(), 1);
+    await page.getByRole("button", { name: "2-week review" }).click();
+    await page.locator("#map-concept-2").click();
+    await page.locator(".lesson-links button").first().click();
+    await page.locator("#map-concept-4.reading").waitFor();
+    await page.locator(".week-sheet header button").first().click();
+    await page.locator("#map-concept-2.reading").waitFor();
+    data = fixture(0);
+    await page.goto(url + "/knowledge");
+    await page.getByText("No concepts yet").waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+}
+main();

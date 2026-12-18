@@ -1,11 +1,16 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-  type PointerEvent,
-} from "react";
+import { WeeklyDetail } from "./WeeklyDetail";
+import { countReviewWeeks, QuestionPicker, scopeFor } from "./WeekScope";
+import type { DisplayLanguage } from "../../shared/api";
+import { PageHeading } from "../../shared/ui/PageHeading";
+import { useMapText } from "../../shared/ui/MapLanguage";
+import { CourseMap } from "./CourseMap";
+import type { MapLane } from "./atlasLayout";
+import { Network, ListTree, Route, Search } from "lucide-react";
+import { MapBuilder } from "./MapBuilder";
+import { MapTools } from "./MapTools";
+import { useLanguage } from "../../shared/ui/Language";
+import { ConceptFocus } from "./ConceptFocus";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   api,
@@ -16,26 +21,47 @@ import {
   type GraphNode,
   type GraphRelation,
 } from "../../shared/api";
-import { Locator } from "../../shared/ui/Locator";
+import { Originals, PriorityReview, reviewDepth } from "./ReviewPanel";
+import { Depth } from "./StudyGuide";
+import { StudyText } from "../../shared/ui/Language";
 import { NewConceptDialog } from "./NewConceptDialog";
 import { RouteEditor } from "./RouteEditor";
 import { GraphMetadataEditor } from "./GraphMetadataEditor";
 import { ConceptLearningFields } from "./ConceptLearningFields";
+import {
+  CourseEvidence,
+  evidenceFor,
+  marks,
+  useEvidenceLabels,
+} from "./CourseEvidence";
 import "./knowledge-graph.css";
+import "./course-atlas.css";
+import "./knowledge-review.css";
+import "./weekly-map.css";
+import { useMapScreen } from "./useMapScreen";
+import { Minimize } from "lucide-react";
 
 type View = "map" | "outline" | "reference";
 
-function nameOf(group: ConceptGroup | undefined): string {
-  return group?.title.replace(/^[①-⑳\d\s.]+/, "").trim() || "Course concepts";
-}
-
 export function KnowledgeGraphPage({ course }: { course: Course | null }) {
+  const { t, language, change, saving, error: languageError } = useLanguage();
+  const { label, pair, texts, refresh } = useMapText();
+  function nameOf(group: ConceptGroup | undefined) {
+    return (
+      label(group?.title, true)
+        .replace(/^[①-⑳\d\s.]+/, "")
+        .trim() || t("Course concepts", "课程概念")
+    );
+  }
+
   const [searchParams, setSearchParams] = useSearchParams();
   const [adding, setAdding] = useState(false);
   const requestedRouteId = Number(searchParams.get("route")) || null;
   const requestedGroupId = Number(searchParams.get("group")) || null;
+  const requestedConceptId = Number(searchParams.get("concept")) || null;
   const [graph, setGraph] = useState<Graph | null>(null);
   const [detail, setDetail] = useState<Concept | null>(null);
+  const { prose } = useMapText(detail?.translations);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const hasReference = graph?.nodes.some(
     (node) => node.provenance === "reference_fixture",
@@ -46,10 +72,45 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
   const [view, setView] = useState<View>("map");
   const [routeId, setRouteId] = useState<number | null>(null);
   const [routeStep, setRouteStep] = useState(0);
-  const [focused, setFocused] = useState(true);
+  useEffect(() => {
+    setRouteStep(0);
+    setDay("");
+    history.current = [];
+    setAnchorId(null);
+    setSearch("");
+    setLevel("All");
+    setTrace(null);
+    setMapSelection(null);
+    setFocused(!!requestedRouteId);
+  }, [course?.id, requestedRouteId]);
+  const [focused, setFocused] = useState(false);
+  const [anchorId, setAnchorId] = useState<number | null>(null);
+  const [mapSelection, setMapSelection] = useState<number | null>(null);
+  const pagePosition = useRef<number | null>(null);
+  function leaveFocus() {
+    setSelectedId(anchorId);
+    setMapSelection(anchorId);
+    setAnchorId(null);
+    requestAnimationFrame(() => {
+      const top = pagePosition.current;
+      // External links have no saved viewport. Bring the linked node into view.
+      if (top !== null) window.scrollTo({ top, behavior: "instant" });
+      document.getElementById(`map-concept-${anchorId}`)?.focus({
+        preventScroll: top !== null,
+      });
+    });
+  }
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState("All");
-  const [zoom, setZoom] = useState(1);
+  const evidenceLabels = useEvidenceLabels();
+  const [paused, setPaused] = useState(false);
+  const [light, setLight] = useState(true);
+  const [reviewMode, setReviewMode] = useState<"exam" | "core" | null>(null);
+  useEffect(() => setReviewMode(null), [course?.id]);
+  const { stage, screen, toggle } = useMapScreen();
+  const [trace, setTrace] = useState<number | null>(null);
+  const traced = graph?.routes.find((r) => r.id === trace);
+
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
@@ -61,14 +122,6 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
-  const mapRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{
-    x: number;
-    y: number;
-    left: number;
-    top: number;
-  } | null>(null);
-
   useEffect(() => {
     if (!course) {
       setGraph(null);
@@ -77,7 +130,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
     let live = true;
     setError("");
     api
-      .graph(course.id)
+      .graph(course.id, true)
       .then((value) => {
         if (!live) return;
         setGraph(value);
@@ -97,14 +150,28 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
           setFocused(false);
           setView("map");
         }
+        const linkedConcept =
+          !requestedRouteId && !requestedGroupId
+            ? value.nodes.find((node) => node.id === requestedConceptId)
+            : undefined;
+        const linkedGroup =
+          requestedGroupId &&
+          value.nodes.find((node) => node.group_id === requestedGroupId);
+        if (linkedGroup) setDay(linkedGroup.review_scope ?? "");
+        if (linkedConcept) {
+          setView("map");
+          setDay(linkedConcept.review_scope ?? "");
+          setAnchorId(linkedConcept.id);
+          pagePosition.current = null;
+          setSearchParams({}, { replace: true });
+        }
         const requestedStep = value.routes.find(
           (route) => route.id === requestedRouteId,
         )?.steps[0]?.concept_id;
-        const requestedGroupConcept =
-          requestedGroupId &&
-          value.nodes.find((node) => node.group_id === requestedGroupId)?.id;
+        const requestedGroupConcept = linkedGroup ? linkedGroup.id : null;
         setSelectedId(
           (current) =>
+            linkedConcept?.id ??
             requestedGroupConcept ??
             requestedStep ??
             (value.nodes.some((node) => node.id === current)
@@ -119,21 +186,6 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
       live = false;
     };
   }, [course?.id, requestedRouteId, requestedGroupId, revision]);
-
-  useEffect(() => {
-    if (
-      !requestedGroupId ||
-      !graph ||
-      focused ||
-      view !== "map" ||
-      !mapRef.current
-    )
-      return;
-    const index = graph.groups.findIndex(
-      (group) => group.id === requestedGroupId,
-    );
-    if (index >= 0) mapRef.current.scrollLeft = Math.max(0, index * 200 - 16);
-  }, [requestedGroupId, graph, focused, view]);
 
   useEffect(() => {
     if (!course || !selectedId) {
@@ -159,111 +211,157 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
 
   const route = graph?.routes.find((item) => item.id === routeId) ?? null;
   const selected = graph?.nodes.find((node) => node.id === selectedId) ?? null;
+  const selectedTier = selected ? evidenceFor(selected) : "E0";
   const nodeById = useMemo(
     () => new Map(graph?.nodes.map((node) => [node.id, node]) ?? []),
     [graph],
   );
+  const anchor = anchorId === null ? null : nodeById.get(anchorId);
+  const connection =
+    anchor && selected && anchor.id !== selected.id
+      ? graph?.relations.find(
+          (e) =>
+            (e.source_id === selected.id && e.target_id === anchor.id) ||
+            (e.source_id === anchor.id && e.target_id === selected.id),
+        )
+      : undefined;
   const matched = (node: GraphNode) =>
     (!search ||
-      `${node.title} ${node.summary}`
+      `${label(node.title)} ${node.summary} ${pair(node.title).zh} ${pair(node.summary).en}`
         .toLowerCase()
         .includes(search.toLowerCase())) &&
-    (level === "All" || node.evidence_level === level);
-  const connected = new Set(
-    (graph?.relations ?? [])
-      .filter(
-        (edge) =>
-          edge.source_id === selectedId || edge.target_id === selectedId,
-      )
-      .flatMap((edge) => [edge.source_id, edge.target_id]),
+    (level === "All" ||
+      evidenceFor(node) === level ||
+      node.assessment_scope === level);
+  const [day, setDay] = useState("");
+  const history = useRef<
+    {
+      day: string;
+      root: number | null;
+      reading: number | null;
+      trace: number | null;
+    }[]
+  >([]);
+  const scopedView = !!graph?.weeks?.length && view !== "reference" && !focused;
+  const weekly = scopedView && light && view === "map";
+  const scoped = useMemo(
+    () => (scopedView ? scopeFor(graph, day) : graph),
+    [graph, scopedView, day],
   );
-
-  const layout = useMemo(() => {
-    if (!graph)
-      return {
-        lanes: [] as {
-          id: number | null;
-          name: string;
-          nodes: GraphNode[];
-          x: number;
-        }[],
-        points: new Map<number, { x: number; y: number }>(),
-        width: 0,
-        height: 0,
-      };
-    const groups = graph.groups.map((group) => ({
-      id: group.id as number | null,
-      name: nameOf(group),
-    }));
-    if (
-      graph.nodes.some((node) => node.group_id === null) ||
-      groups.length === 0
-    )
-      groups.push({ id: null, name: "Course concepts" });
-    const points = new Map<number, { x: number; y: number }>();
-    const lanes = groups.map((group, groupIndex) => {
-      const nodes = graph.nodes
-        .filter((node) => node.group_id === group.id)
-        .sort((a, b) => (a.map_order ?? a.id) - (b.map_order ?? b.id));
-      nodes.forEach((node, index) =>
-        points.set(node.id, { x: 16 + groupIndex * 200, y: 66 + index * 68 }),
+  const questions = useMemo(() => {
+    const visible = new Set(scoped?.nodes.map((n) => n.id));
+    if (scoped?.nodes.some((n) => n.review_scope))
+      return scoped.routes.filter((r) => r.steps.length);
+    const routes =
+      graph?.routes.filter(
+        (r) =>
+          r.steps.length &&
+          r.steps.every((s) => !nodeById.get(s.concept_id)?.review_scope),
+      ) ?? [];
+    return routes
+      .slice()
+      .sort(
+        (a, b) =>
+          Number(b.steps.some((s) => visible.has(s.concept_id))) -
+          Number(a.steps.some((s) => visible.has(s.concept_id))),
       );
-      return { ...group, nodes, x: 8 + groupIndex * 200 };
-    });
-    return {
-      lanes,
-      points,
-      width: Math.max(260, lanes.length * 200 + 8),
-      height: Math.max(
-        330,
-        76 + Math.max(...lanes.map((lane) => lane.nodes.length), 0) * 68,
-      ),
+  }, [graph, scoped, nodeById]);
+  function switchWeek(next: string, id: number | null = null) {
+    if (id && anchorId)
+      history.current.push({ day, root: anchorId, reading: selectedId, trace });
+    else history.current = [];
+    setDay(next);
+    setAnchorId(id);
+    setSelectedId(id);
+    setTrace(null);
+    setLevel("All");
+    setMapSelection(null);
+    setSearch("");
+  }
+  function back() {
+    const prev = history.current.pop();
+    if (prev) {
+      setDay(prev.day);
+      setAnchorId(prev.root);
+      setSelectedId(prev.reading);
+      setTrace(prev.trace);
+    } else {
+      setTrace(null);
+      leaveFocus();
+    }
+  }
+  useEffect(() => {
+    if (!weekly || !anchorId) return;
+    const escape = (e: KeyboardEvent) => {
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !document.querySelector("dialog[open]") &&
+        !(e.target instanceof HTMLInputElement)
+      )
+        back();
     };
-  }, [graph]);
-
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [weekly, anchorId, day]);
+  const lanes = useMemo<MapLane[]>(() => {
+    const graph = scoped;
+    if (!graph) return [];
+    const savedLesson = graph.nodes.some((n) => n.review_scope);
+    const activeGroups = new Set(graph.nodes.map((n) => n.group_id));
+    const groups: MapLane[] = graph.groups
+      .filter((g) => !savedLesson || activeGroups.has(g.id))
+      .map((g, tone) => ({
+        id: g.id,
+        tone,
+        name: nameOf(g),
+        subtitle: label(g.subtitle),
+        nodes: [],
+      }));
+    if (graph.nodes.some((n) => n.group_id === null))
+      groups.push({
+        id: null,
+        name: t("Course concepts", "课程概念"),
+        nodes: [],
+      });
+    const byId = new Map(groups.map((g) => [g.id, g]));
+    for (const n of graph.nodes) byId.get(n.group_id)?.nodes.push(n);
+    for (const group of groups)
+      group.nodes.sort((a, b) => (a.map_order ?? a.id) - (b.map_order ?? b.id));
+    return groups.filter((g) => g.nodes.length);
+  }, [scoped, language, texts]);
+  const overview = view === "map" && (!anchor || weekly) && !(focused && route);
   function chooseRoute(value: number) {
     const next = graph?.routes.find((item) => item.id === value);
     setRouteId(value);
     setRouteStep(0);
-    if (next?.steps[0]) setSelectedId(next.steps[0].concept_id);
+    if (next?.steps[0]) {
+      const first = nodeById.get(next.steps[0].concept_id);
+      if (first?.review_scope || !scoped?.routes.includes(next))
+        setDay(first?.review_scope ?? "");
+      setFocused(true);
+      setSelectedId(next.steps[0].concept_id);
+    }
   }
+  const routeList = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = routeList.current;
+    const item = list?.querySelector<HTMLElement>(".route-node.selected");
+    if (!list || !item) return;
+    if (routeStep === 0) {
+      list.scrollTop = 0;
+      return;
+    }
+    const delta =
+      item.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    if (delta < 0 || delta + item.offsetHeight > list.clientHeight)
+      list.scrollTop += delta - (list.clientHeight - item.offsetHeight) / 2;
+  }, [routeStep, routeId, focused]);
   function moveStep(index: number) {
     if (!route) return;
     const bounded = Math.max(0, Math.min(route.steps.length - 1, index));
     setRouteStep(bounded);
     setSelectedId(route.steps[bounded].concept_id);
-  }
-  function startDrag(event: PointerEvent<HTMLDivElement>) {
-    if (
-      event.target !== event.currentTarget &&
-      !(event.target instanceof SVGElement)
-    )
-      return;
-    const element = mapRef.current;
-    if (!element) return;
-    dragRef.current = {
-      x: event.clientX,
-      y: event.clientY,
-      left: element.scrollLeft,
-      top: element.scrollTop,
-    };
-    element.setPointerCapture(event.pointerId);
-  }
-  function drag(event: PointerEvent<HTMLDivElement>) {
-    const origin = dragRef.current,
-      element = mapRef.current;
-    if (origin && element) {
-      element.scrollLeft = origin.left - (event.clientX - origin.x);
-      element.scrollTop = origin.top - (event.clientY - origin.y);
-    }
-  }
-  function fitMap() {
-    const element = mapRef.current;
-    if (!element || !layout.width) return;
-    setZoom(
-      Math.max(0.5, Math.min(1, (element.clientWidth - 18) / layout.width)),
-    );
-    element.scrollTo(0, 0);
   }
   async function saveConcept(event: FormEvent) {
     event.preventDefault();
@@ -277,7 +375,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
       });
       setEditing(false);
       setRevision((value) => value + 1);
-      setNotice("Concept saved.");
+      setNotice(t("Concept saved.", "已保存概念。"));
     } catch (issue) {
       setError((issue as Error).message);
     }
@@ -292,7 +390,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
       });
       setNewGroup("");
       setRevision((value) => value + 1);
-      setNotice("Group added.");
+      setNotice(t("Group added.", "已添加分组。"));
     } catch (issue) {
       setError((issue as Error).message);
     }
@@ -310,7 +408,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
       setRelationTarget("");
       setRelationLabel("");
       setRevision((value) => value + 1);
-      setNotice("Directed relation saved.");
+      setNotice(t("Directed relation saved.", "已保存关联。"));
     } catch (issue) {
       setError((issue as Error).message);
     }
@@ -320,7 +418,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
     try {
       await api.deleteRelation(course.id, edge.id);
       setRevision((value) => value + 1);
-      setNotice("Relation removed.");
+      setNotice(t("Relation removed.", "已移除关联。"));
     } catch (issue) {
       setError((issue as Error).message);
     }
@@ -328,56 +426,212 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
 
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow" title={course?.name}>
-            {course?.code || course?.name}
-          </div>
-          <h1>Knowledge</h1>
-        </div>
-        {course && (
-          <div className="heading-actions graph-heading-actions">
-            <button className="link-button" onClick={() => setAdding(true)}>
-              Add concept
-            </button>
-            {adding && (
-              <NewConceptDialog
+      <PageHeading
+        course={course}
+        title={t("Knowledge", "知识地图")}
+        action={
+          course && (
+            <div className="heading-actions graph-heading-actions">
+              <MapBuilder
+                course={course.id}
                 key={course.id}
-                courseId={course.id}
-                onClose={() => setAdding(false)}
-                onSaved={(id) => {
-                  setAdding(false);
-                  setEditing(false);
-                  setFocused(false);
-                  setView("map");
-                  setSearch("");
-                  setLevel("All");
-                  setSelectedId(id);
-                  setSearchParams({}, { replace: true });
-                  setNotice("Concept saved with its original citation.");
-                  setRevision((n) => n + 1);
+                refresh={(n) => {
+                  refresh();
+                  setRevision((x) => x + 1);
+                  setNotice(
+                    t(
+                      `Map updated · ${n} new concepts`,
+                      `已更新地图 · 新增 ${n} 个概念`,
+                    ),
+                  );
                 }}
               />
-            )}
-            {graph?.routes.length ? (
-              <Link
-                className="primary graph-practice-link"
-                to={
-                  selectedId ? `/practice?concept=${selectedId}` : "/practice"
-                }
-              >
-                Practice route
-              </Link>
-            ) : null}
-          </div>
-        )}
-      </div>
+              {graph && (
+                <MapTools
+                  error={error}
+                  notice={notice}
+                  routes={
+                    graph.nodes.length > 0 && (
+                      <RouteEditor
+                        course={course}
+                        graph={graph}
+                        selectedConceptId={selectedId}
+                        onSaved={(id) => {
+                          setRouteId(id);
+                          setRouteStep(0);
+                          setRevision((value) => value + 1);
+                          setNotice(
+                            id
+                              ? t("Route saved.", "路线已保存。")
+                              : t("Route deleted.", "路线已删除。"),
+                          );
+                        }}
+                      />
+                    )
+                  }
+                  metadata={
+                    (graph.groups.length > 0 || graph.nodes.length > 0) && (
+                      <GraphMetadataEditor
+                        course={course}
+                        graph={graph}
+                        selectedId={selectedId}
+                        onSaved={() => setRevision((value) => value + 1)}
+                      />
+                    )
+                  }
+                >
+                  <div className="graph-editor-grid">
+                    <form onSubmit={(event) => void addGroup(event)}>
+                      <h3>{t("Add a group", "添加分组")}</h3>
+                      <input
+                        aria-label={t("New group title", "新分组名称")}
+                        placeholder={t("Group title", "分组名称")}
+                        value={newGroup}
+                        onChange={(event) => setNewGroup(event.target.value)}
+                      />
+                      <button disabled={!newGroup.trim()}>
+                        {t("Add group", "添加分组")}
+                      </button>
+                    </form>
+                    <form onSubmit={(event) => void addRelation(event)}>
+                      <h3>{t("Add a directed relation", "添加有向关系")}</h3>
+                      {selected && (
+                        <p>
+                          {t("From", "起点")} · {label(selected.title)}
+                        </p>
+                      )}
+                      <select
+                        aria-label={t("Target concept", "目标概念")}
+                        value={relationTarget}
+                        onChange={(event) =>
+                          setRelationTarget(event.target.value)
+                        }
+                      >
+                        <option value="">
+                          {t("Choose target concept", "选择目标概念")}
+                        </option>
+                        {graph?.nodes
+                          .filter((node) => node.id !== selectedId)
+                          .map((node) => (
+                            <option key={node.id} value={node.id}>
+                              {label(node.title)}
+                            </option>
+                          ))}
+                      </select>
+                      <select
+                        aria-label={t("Relation type", "关联类型")}
+                        value={relationType}
+                        onChange={(event) =>
+                          setRelationType(event.target.value)
+                        }
+                      >
+                        <option value="leads_to">
+                          {t("Leads to", "指向")}
+                        </option>
+                        <option value="prerequisite">
+                          {t("Prerequisite", "前提")}
+                        </option>
+                        <option value="supports">
+                          {t("Supports", "支持")}
+                        </option>
+                        <option value="contrasts">
+                          {t("Contrasts", "对比")}
+                        </option>
+                        <option value="applies_to">
+                          {t("Applies to", "适用于")}
+                        </option>
+                      </select>
+                      <input
+                        aria-label={t("Relation label", "关系说明")}
+                        placeholder={t(
+                          "Optional relation label",
+                          "关系说明（可选）",
+                        )}
+                        value={relationLabel}
+                        onChange={(event) =>
+                          setRelationLabel(event.target.value)
+                        }
+                      />
+                      <button disabled={!selectedId || !relationTarget}>
+                        {t("Save relation", "保存关系")}
+                      </button>
+                    </form>
+                    <div>
+                      <h3>
+                        {t("Relations for selected concept", "当前概念的关联")}
+                      </h3>
+                      {graph?.relations
+                        .filter(
+                          (edge) =>
+                            edge.source_id === selectedId ||
+                            edge.target_id === selectedId,
+                        )
+                        .map((edge) => (
+                          <div className="graph-edit-relation" key={edge.id}>
+                            <span>
+                              {label(nodeById.get(edge.source_id)?.title)} →{" "}
+                              {label(nodeById.get(edge.target_id)?.title)}
+                            </span>
+                            <button onClick={() => void removeRelation(edge)}>
+                              {t("Remove", "移除")}
+                            </button>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                </MapTools>
+              )}
+              <button className="link-button" onClick={() => setAdding(true)}>
+                {t("Add concept", "添加概念")}
+              </button>
+              {adding && (
+                <NewConceptDialog
+                  key={course.id}
+                  courseId={course.id}
+                  onClose={() => setAdding(false)}
+                  onSaved={(id) => {
+                    setAdding(false);
+                    setAnchorId(null);
+                    setEditing(false);
+                    setFocused(false);
+                    setView("map");
+                    setDay("");
+                    history.current = [];
+                    setSearch("");
+                    setLevel("All");
+                    setTrace(null);
+                    setMapSelection(null);
+                    setSelectedId(id);
+                    setSearchParams({}, { replace: true });
+                    setNotice(
+                      t(
+                        "Concept saved with its original citation.",
+                        "概念及原始出处已保存。",
+                      ),
+                    );
+                    setRevision((n) => n + 1);
+                  }}
+                />
+              )}
+              {graph?.routes.length ? (
+                <Link
+                  className="primary graph-practice-link"
+                  to={
+                    selectedId ? `/practice?concept=${selectedId}` : "/practice"
+                  }
+                >
+                  {t("Practice route", "练习路线")}
+                </Link>
+              ) : null}
+            </div>
+          )
+        }
+      />
       {!course ? (
         <section className="panel learning-empty">
-          <h2>Choose a course first</h2>
-          <p>Knowledge belongs to a specific course.</p>
+          <h2>{t("Choose a course first", "请先选择课程")}</h2>
           <Link className="link-button" to="/courses">
-            Open courses
+            {t("Open courses", "打开课程")}
           </Link>
         </section>
       ) : (
@@ -386,7 +640,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
             <div className="error-banner" role="alert">
               {error}{" "}
               <button onClick={() => setRevision((value) => value + 1)}>
-                Retry
+                {t("Retry", "重试")}
               </button>
             </div>
           )}
@@ -397,110 +651,358 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
           )}
           {hasReference && (
             <div className="learning-notice">
-              Reference dataset · {graph?.nodes.length} concepts from the
-              supplied IST501A map. Imported lecture claims and exam signals are
-              not independently verified. Mastery is unassessed.
+              {t(
+                "Imported map · lecture claims and exam signals unverified",
+                "导入地图 · 课堂陈述和考试重点未经核实",
+              )}
             </div>
           )}
           {graph && !graph.nodes.length ? (
             <section className="panel learning-empty">
-              <h2>No concepts yet</h2>
-              <p>Use Add concept to link a course idea to its source.</p>
+              <h2>{t("No concepts yet", "还没有概念")}</h2>
             </section>
           ) : (
             graph && (
-              <>
-                <div
-                  className="graph-tabs"
-                  role="tablist"
-                  aria-label="Knowledge views"
-                >
-                  {views.map((item) => (
-                    <button
-                      key={item}
-                      role="tab"
-                      aria-selected={view === item}
-                      className={view === item ? "active" : ""}
-                      onClick={() => setView(item)}
+              <div
+                ref={stage}
+                className={
+                  "knowledge-stage" +
+                  (screen ? " map-screen" : "") +
+                  (weekly ? " weekly-stage" : "") +
+                  (light ? " light-stage" : "")
+                }
+              >
+                {reviewMode && (
+                  <PriorityReview
+                    nodes={scoped?.nodes ?? graph.nodes}
+                    mode={reviewMode}
+                    close={() => setReviewMode(null)}
+                    open={(n) => {
+                      setReviewMode(null);
+                      setTrace(null);
+                      history.current = [];
+                      pagePosition.current = window.scrollY;
+                      setSelectedId(n.id);
+                      setAnchorId(n.id);
+                      setMapSelection(n.id);
+                    }}
+                  />
+                )}
+                <div className="knowledge-toolbar">
+                  {screen && weekly && (
+                    <div className="week-brand">
+                      <strong>CourseLens</strong>
+                      <span title={course.name}>
+                        {course.code || course.name}
+                      </span>
+                      <b>{t("Knowledge map", "知识地图")}</b>
+                    </div>
+                  )}
+                  <div
+                    className="graph-tabs"
+                    role="tablist"
+                    aria-label={t("Knowledge views", "知识视图")}
+                  >
+                    {views.map((item) => (
+                      <button
+                        key={item}
+                        role="tab"
+                        aria-selected={view === item && !focused}
+                        className={view === item && !focused ? "active" : ""}
+                        onClick={() => {
+                          history.current = [];
+                          setTrace(null);
+                          setLevel("All");
+                          if (anchor && item === "map") return leaveFocus();
+                          setAnchorId(null);
+                          setFocused(false);
+                          setView(item);
+                        }}
+                      >
+                        {item === "map" ? (
+                          <Network size={16} />
+                        ) : (
+                          <ListTree size={16} />
+                        )}
+                        {item === "map"
+                          ? t("Map", "全图")
+                          : item === "outline"
+                            ? t("Outline", "大纲")
+                            : t("Reference", "原始参考")}
+                      </button>
+                    ))}
+                    {route && (
+                      <button
+                        role="tab"
+                        aria-selected={focused}
+                        className={focused ? "active" : ""}
+                        onClick={() => {
+                          setAnchorId(null);
+                          history.current = [];
+                          setTrace(null);
+                          setView("map");
+                          chooseRoute(
+                            scoped?.routes.find((r) => r.id === route.id)?.id ??
+                              scoped?.routes[0]?.id ??
+                              route.id,
+                          );
+                        }}
+                      >
+                        <Route size={16} />
+                        {t("Reasoning", "推理路线")}
+                      </button>
+                    )}
+                  </div>
+                  {!focused && (!anchor || weekly) && view !== "reference" && (
+                    <div className="graph-tools">
+                      <Search size={16} aria-hidden />
+                      <input
+                        aria-label={t("Find a concept", "查找概念")}
+                        placeholder={t("Find a concept…", "搜索概念…")}
+                        value={search}
+                        type="search"
+                        onKeyDown={(event) => {
+                          if (
+                            event.key !== "Enter" ||
+                            !overview ||
+                            !search.trim()
+                          )
+                            return;
+                          event.preventDefault();
+                          const hits = (scoped ?? graph).nodes.filter(matched);
+                          const target =
+                            hits.find(
+                              (n) =>
+                                label(n.title, true).toLowerCase() ===
+                                search.trim().toLowerCase(),
+                            ) ?? hits[0];
+                          if (target) {
+                            pagePosition.current = null;
+                            history.current = [];
+                            setTrace(null);
+                            setSelectedId(target.id);
+                            setAnchorId(target.id);
+                          }
+                        }}
+                        onChange={(event) => {
+                          setTrace(null);
+                          if (weekly) {
+                            history.current = [];
+                            setAnchorId(null);
+                          }
+                          setSearch(event.target.value);
+                        }}
+                      />
+                      {!weekly &&
+                        (((level === "E0" || view === "outline") &&
+                          graph.nodes.some((n) => evidenceFor(n) !== "E0")) ||
+                          graph.nodes.some(
+                            (n) => n.assessment_scope !== "unknown",
+                          )) && (
+                          <select
+                            aria-label={t(
+                              "Filter by evidence level",
+                              "按证据等级筛选",
+                            )}
+                            value={level}
+                            onChange={(event) => {
+                              setTrace(null);
+                              setLevel(event.target.value);
+                            }}
+                          >
+                            <option value="All">
+                              {t("All evidence", "全部证据")}
+                            </option>
+                            {(
+                              [
+                                ...(Object.keys(
+                                  marks,
+                                ) as (keyof typeof marks)[]),
+                                "in",
+                                "out",
+                              ] as const
+                            )
+                              .filter((e) =>
+                                graph.nodes.some(
+                                  (n) =>
+                                    evidenceFor(n) === e ||
+                                    n.assessment_scope === e,
+                                ),
+                              )
+                              .map((e) => (
+                                <option key={e} value={e}>
+                                  {evidenceLabels[e]}
+                                </option>
+                              ))}
+                          </select>
+                        )}
+                    </div>
+                  )}
+                  {weekly && scoped && (
+                    <QuestionPicker
+                      routes={questions}
+                      local={scoped.routes}
+                      route={trace}
+                      choose={(r) => {
+                        if (!r) return;
+                        if (!scoped.routes.includes(r)) {
+                          history.current.push({
+                            day,
+                            root: anchorId,
+                            reading: selectedId,
+                            trace,
+                          });
+                          setDay("");
+                        } else history.current = [];
+                        setTrace(r.id);
+                        setAnchorId(r.steps[0].concept_id);
+                        setSelectedId(r.steps[0].concept_id);
+                        setSearch("");
+                        setLevel("All");
+                      }}
+                    />
+                  )}
+                  {weekly && screen && (
+                    <select
+                      className="week-language"
+                      aria-label={t("Language", "语言")}
+                      value={language}
+                      disabled={saving}
+                      onChange={(e) =>
+                        void change(e.target.value as DisplayLanguage)
+                      }
                     >
-                      {item === "map"
-                        ? "Map"
-                        : item === "outline"
-                          ? "Outline"
-                          : "Original reference"}
+                      <option value="en">English</option>
+                      <option value="bilingual">English + 中文</option>
+                      <option value="zh">中文</option>
+                    </select>
+                  )}
+                  {weekly && screen && languageError && (
+                    <small role="alert">{languageError}</small>
+                  )}
+                  {screen && !overview && (
+                    <button
+                      className="screen-exit"
+                      onClick={toggle}
+                      aria-label={t("Exit full screen", "退出全屏")}
+                    >
+                      <Minimize size={17} />
                     </button>
-                  ))}
+                  )}
                 </div>
-                {view === "reference" && hasReference ? (
+                {view === "reference" && hasReference && (
                   <div className="graph-original-reference">
                     <p>
-                      Supplied IST501A reference map · original interactions.
-                      Lecture and assessment claims inside remain unverified.
+                      {t(
+                        "Supplied IST501A reference map · original interactions. Lecture and assessment claims inside remain unverified.",
+                        "原始 IST501A 参考地图。课堂和考核陈述未经核实。",
+                      )}
                     </p>
                     <iframe
-                      title="Original IST501A knowledge map"
+                      title={t(
+                        "Original IST501A knowledge map",
+                        "原始 IST501A 知识地图",
+                      )}
                       src="/reference/IST501A_Final_Concept_Map_v4.html"
                       sandbox="allow-scripts"
                       referrerPolicy="no-referrer"
                     />
                   </div>
-                ) : (
-                  <div className="knowledge-workspace">
-                    <section className="panel graph-main">
-                      <div className="graph-tools">
-                        <input
-                          aria-label="Find a concept"
-                          placeholder="Find a concept…"
-                          value={search}
-                          onChange={(event) => setSearch(event.target.value)}
-                        />
-                        <select
-                          aria-label="Filter by evidence level"
-                          value={level}
-                          onChange={(event) => setLevel(event.target.value)}
-                        >
-                          <option>All</option>
-                          <option>E3</option>
-                          <option>E2</option>
-                          <option>E1</option>
-                          <option>E0</option>
-                        </select>
-                        {view === "map" && (
-                          <div className="zoom-tools">
-                            <button
-                              aria-label="Zoom out"
-                              onClick={() =>
-                                setZoom((value) =>
-                                  Math.max(
-                                    0.5,
-                                    Math.round((value - 0.1) * 10) / 10,
-                                  ),
-                                )
+                )}
+                <div
+                  hidden={view === "reference" && hasReference}
+                  className={`knowledge-workspace ${overview ? "map-overview" : ""}`}
+                >
+                  <section className="panel graph-main">
+                    {anchor && !weekly && (
+                      <ConceptFocus
+                        light={light}
+                        paused={paused}
+                        lanes={lanes}
+                        anchor={anchor}
+                        nodes={nodeById}
+                        edges={(scoped ?? graph).relations}
+                        selected={selectedId}
+                        inspect={setSelectedId}
+                        close={leaveFocus}
+                      />
+                    )}
+                    <div hidden={!overview}>
+                      <CourseMap
+                        key={course.id}
+                        week={
+                          weekly && scoped
+                            ? {
+                                weeks: graph.weeks!,
+                                reviewCount: countReviewWeeks(graph),
+                                day,
+                                choose: switchWeek,
+                                root: anchorId,
+                                reading: selectedId,
+                                inspect: setSelectedId,
+                                panel:
+                                  anchor && selected ? (
+                                    <WeeklyDetail
+                                      course={course.id}
+                                      node={selected}
+                                      root={anchor}
+                                      graph={scoped}
+                                      courseGraph={graph}
+                                      day={day}
+                                      detail={detail}
+                                      visit={switchWeek}
+                                      backDay={history.current.at(-1)?.day}
+                                      back={back}
+                                      inspect={setSelectedId}
+                                      route={traced}
+                                    />
+                                  ) : null,
                               }
-                            >
-                              −
-                            </button>
-                            <button
-                              aria-label="Zoom in"
-                              onClick={() =>
-                                setZoom((value) =>
-                                  Math.min(
-                                    1.4,
-                                    Math.round((value + 0.1) * 10) / 10,
-                                  ),
-                                )
-                              }
-                            >
-                              +
-                            </button>
-                            <button onClick={fitMap}>Fit</button>
-                          </div>
-                        )}
-                      </div>
-                      {route && (
+                            : undefined
+                        }
+                        lanes={lanes}
+                        edges={(scoped ?? graph).relations}
+                        matched={matched}
+                        selected={mapSelection}
+                        requestedGroup={requestedGroupId}
+                        screen={screen}
+                        toggleScreen={toggle}
+                        routes={(scoped ?? graph).routes}
+                        trace={traced}
+                        traceRoute={(id) => {
+                          setSearch("");
+                          setTrace(id);
+                        }}
+                        studyRoute={chooseRoute}
+                        filtering={
+                          (!weekly || !anchorId) &&
+                          (!!search || level !== "All")
+                        }
+                        paused={paused}
+                        light={light}
+                        setPaused={setPaused}
+                        setLight={(v) => {
+                          history.current = [];
+                          setAnchorId(null);
+                          setTrace(null);
+                          setLight(v);
+                        }}
+                        filter={level}
+                        changeFilter={setLevel}
+                        onReview={setReviewMode}
+                        open={(node) => {
+                          history.current = [];
+                          pagePosition.current = window.scrollY;
+                          setSelectedId(node.id);
+                          setAnchorId(node.id);
+                        }}
+                      />
+                    </div>
+                    <div hidden={!!anchor || overview}>
+                      {focused && route && (
                         <div className="graph-route-select">
                           <label htmlFor="reasoning-route">
-                            REASONING ROUTE
+                            {t("REASONING ROUTE", "推理路线")}
                           </label>
                           <div>
                             <select
@@ -512,15 +1014,14 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                             >
                               {graph?.routes.map((item) => (
                                 <option key={item.id} value={item.id}>
-                                  {item.title}
+                                  {String(item.position).padStart(2, "0")} ·{" "}
+                                  {label(item.title, true).slice(0, 60)}
+                                  {label(item.title, true).length > 60
+                                    ? "…"
+                                    : ""}
                                 </option>
                               ))}
                             </select>
-                            <button
-                              onClick={() => setFocused((value) => !value)}
-                            >
-                              {focused ? "Show all" : "Focus route"}
-                            </button>
                           </div>
                         </div>
                       )}
@@ -528,231 +1029,112 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                         <div className="route-progress">
                           <b>
                             {routeStep + 1}/{route.steps.length} ·{" "}
-                            {
+                            {label(
                               nodeById.get(route.steps[routeStep]?.concept_id)
-                                ?.title
-                            }
+                                ?.title,
+                            )}
                           </b>
-                          <p>{route.steps[routeStep]?.guidance}</p>
                           <div>
-                            {route.steps.map((step, index) => (
-                              <button
-                                key={step.id}
-                                aria-label={`Route step ${index + 1}`}
-                                aria-current={
-                                  routeStep === index ? "step" : undefined
-                                }
-                                className={routeStep === index ? "current" : ""}
-                                onClick={() => moveStep(index)}
-                              >
-                                {index + 1}
-                              </button>
-                            ))}
-                            <span className="route-spacer" />
+                            {" "}
                             <button
                               onClick={() => moveStep(routeStep - 1)}
                               disabled={routeStep === 0}
                             >
-                              Previous
+                              {t("Previous", "上一页")}
                             </button>
                             <button
                               onClick={() => moveStep(routeStep + 1)}
                               disabled={routeStep === route.steps.length - 1}
                             >
-                              Next
+                              {t("Next", "下一页")}
                             </button>
                           </div>
+                          {route.steps[routeStep]?.guidance && (
+                            <p>{label(route.steps[routeStep]?.guidance)}</p>
+                          )}
                         </div>
                       )}
-                      {view === "map" &&
-                        (focused && route ? (
-                          <div className="route-sequence">
-                            <div className="graph-section-title">
-                              EXAM REASONING SEQUENCE
-                            </div>
-                            <div className="route-sequence-heading">
-                              <h3>Connect the concepts in order</h3>
-                              <button onClick={() => setFocused(false)}>
-                                Full concept map
-                              </button>
-                            </div>
-                            {route.steps.map((step, index) => {
-                              const node = nodeById.get(step.concept_id);
-                              if (!node) return null;
-                              return (
-                                <div key={step.id} className="route-node-wrap">
-                                  <button
-                                    className={`route-node ${selectedId === node.id ? "selected" : ""}`}
-                                    title={node.title}
-                                    onClick={() => {
-                                      setSelectedId(node.id);
-                                      setRouteStep(index);
-                                    }}
-                                  >
-                                    <span>
-                                      {String(index + 1).padStart(2, "0")}
-                                    </span>
-                                    <span>
-                                      <small className="indicator-meta">
-                                        {nameOf(
-                                          graph?.groups.find(
-                                            (group) =>
-                                              group.id === node.group_id,
-                                          ),
-                                        )}
-                                      </small>
-                                      <strong className="indicator-label">
-                                        {node.title}
-                                      </strong>
-                                      <em>{node.summary.split("\n")[0]}</em>
-                                    </span>
-                                    <b
-                                      className={`evidence-level ${node.evidence_level.toLowerCase()}`}
-                                    >
-                                      {node.evidence_level}
-                                    </b>
-                                  </button>
-                                  {index < route.steps.length - 1 && (
-                                    <div className="route-arrow">↓</div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <div
-                            className="graph-viewport"
-                            ref={mapRef}
-                            onPointerDown={startDrag}
-                            onPointerMove={drag}
-                            onPointerUp={() => {
-                              dragRef.current = null;
-                            }}
-                          >
-                            <div
-                              className="graph-scaled"
-                              style={{
-                                width: layout.width * zoom,
-                                height: layout.height * zoom,
-                              }}
-                            >
-                              <div
-                                className="graph-canvas"
-                                style={{
-                                  width: layout.width,
-                                  height: layout.height,
-                                  transform: `scale(${zoom})`,
-                                }}
-                              >
-                                <svg
-                                  className="graph-edges"
-                                  width={layout.width}
-                                  height={layout.height}
-                                  aria-hidden="true"
+                      {view === "map" && focused && route && (
+                        <div
+                          className={
+                            "route-sequence" + (paused ? " paused" : "")
+                          }
+                          ref={routeList}
+                        >
+                          <h3 className="route-title">{prose(route.title)}</h3>
+                          {route.steps.map((step, index) => {
+                            const node = nodeById.get(step.concept_id);
+                            if (!node) return null;
+                            return (
+                              <div key={step.id} className="route-node-wrap">
+                                <button
+                                  className={`route-node ${selectedId === node.id ? "selected" : ""}`}
+                                  title={label(node.title)}
+                                  onClick={() => {
+                                    setSelectedId(node.id);
+                                    setRouteStep(index);
+                                  }}
                                 >
-                                  <defs>
-                                    <marker
-                                      id="graph-arrow"
-                                      markerWidth="7"
-                                      markerHeight="7"
-                                      refX="6"
-                                      refY="3.5"
-                                      orient="auto"
-                                    >
-                                      <path
-                                        d="M0 0 L7 3.5 L0 7"
-                                        fill="none"
-                                        stroke="currentColor"
-                                      />
-                                    </marker>
-                                  </defs>
-                                  {graph?.relations.map((edge) => {
-                                    const from = layout.points.get(
-                                        edge.source_id,
-                                      ),
-                                      to = layout.points.get(edge.target_id);
-                                    if (!from || !to) return null;
-                                    const selectedEdge =
-                                      edge.source_id === selectedId ||
-                                      edge.target_id === selectedId;
-                                    const x1 = from.x + 172,
-                                      y1 = from.y + 29,
-                                      x2 = to.x,
-                                      y2 = to.y + 29;
-                                    const bend = Math.max(
-                                      35,
-                                      Math.abs(x2 - x1) / 2,
-                                    );
-                                    return (
-                                      <g
-                                        key={edge.id}
-                                        className={
-                                          selectedEdge
-                                            ? "edge-active"
-                                            : "edge-muted"
-                                        }
-                                      >
-                                        <path
-                                          d={`M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`}
-                                          markerEnd="url(#graph-arrow)"
-                                        />
-                                        <title>
-                                          {edge.label || edge.relation_type}
-                                        </title>
-                                        {selectedEdge && edge.label && (
-                                          <text
-                                            x={(x1 + x2) / 2}
-                                            y={(y1 + y2) / 2 - 5}
-                                          >
-                                            {edge.label}
-                                          </text>
-                                        )}
-                                      </g>
-                                    );
-                                  })}
-                                </svg>
-                                {layout.lanes.map((lane, groupIndex) => (
-                                  <div
-                                    className="graph-lane"
-                                    key={lane.id ?? "ungrouped"}
-                                    style={{
-                                      left: lane.x,
-                                      top: 8,
-                                      width: 188,
-                                      height: layout.height - 16,
-                                    }}
+                                  <span
+                                    className={
+                                      "route-stop tone-" +
+                                      (lanes.findIndex(
+                                        (l) => l.id === node.group_id,
+                                      ) %
+                                        7)
+                                    }
                                   >
-                                    <small>
-                                      {String(groupIndex + 1).padStart(2, "0")}
+                                    {String(index + 1).padStart(2, "0")}
+                                  </span>
+                                  <span>
+                                    <small className="indicator-meta">
+                                      {nameOf(
+                                        graph?.groups.find(
+                                          (group) => group.id === node.group_id,
+                                        ),
+                                      )}
                                     </small>
-                                    <strong>{lane.name}</strong>
+                                    <strong className="indicator-label">
+                                      {label(node.title)}
+                                    </strong>
+                                    <em>
+                                      {label(node.summary, true).split("\n")[0]}
+                                    </em>
+                                  </span>
+                                  {evidenceFor(node) !== "E0" && (
+                                    <b
+                                      className={`evidence-level ${evidenceFor(node).toLowerCase()}`}
+                                    >
+                                      {evidenceLabels[evidenceFor(node)]}
+                                    </b>
+                                  )}
+                                </button>
+                                {index < route.steps.length - 1 && (
+                                  <div
+                                    className={
+                                      "route-arrow" +
+                                      (routeStep === index ? " next-stop" : "")
+                                    }
+                                  >
+                                    <span aria-hidden>↓</span>
+                                    {label(
+                                      graph.relations.find(
+                                        (e) =>
+                                          e.source_id === node.id &&
+                                          e.target_id ===
+                                            route.steps[index + 1].concept_id,
+                                      )?.label,
+                                    )}
                                   </div>
-                                ))}
-                                {layout.lanes.flatMap((lane) =>
-                                  lane.nodes.map((node) => {
-                                    const point = layout.points.get(node.id)!;
-                                    const dim = !matched(node);
-                                    return (
-                                      <button
-                                        key={node.id}
-                                        className={`graph-node ${node.id === selectedId ? "selected" : ""} ${dim ? "dim" : ""} ${connected.has(node.id) && node.id !== selectedId ? "neighbor" : ""} ${node.evidence_level === "E3" ? "e3" : ""}`}
-                                        style={{ left: point.x, top: point.y }}
-                                        title={node.title}
-                                        onClick={() => setSelectedId(node.id)}
-                                      >
-                                        <small>{node.evidence_level}</small>
-                                        <span>{node.title}</span>
-                                      </button>
-                                    );
-                                  }),
                                 )}
                               </div>
-                            </div>
-                          </div>
-                        ))}
+                            );
+                          })}
+                        </div>
+                      )}
                       {view === "outline" && (
                         <div className="graph-outline">
-                          {layout.lanes.map((lane, index) => (
+                          {lanes.map((lane, index) => (
                             <div key={lane.id ?? "ungrouped"}>
                               <h3>
                                 {index + 1} · {lane.name.toUpperCase()}
@@ -763,153 +1145,210 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                                   className={
                                     node.id === selectedId ? "selected" : ""
                                   }
-                                  title={node.title}
+                                  title={label(node.title)}
                                   onClick={() => setSelectedId(node.id)}
                                 >
                                   <span>
                                     <strong className="indicator-label">
-                                      {node.title}
+                                      {label(node.title)}
                                     </strong>
                                     <small className="indicator-meta">
-                                      {node.summary.split("\n")[0]}
+                                      {label(node.summary, true).split("\n")[0]}
                                     </small>
                                   </span>
-                                  <b
-                                    className={`evidence-level ${node.evidence_level.toLowerCase()}`}
-                                  >
-                                    {node.evidence_level}
-                                  </b>
+                                  {evidenceFor(node) !== "E0" && (
+                                    <b
+                                      className={`evidence-level ${evidenceFor(node).toLowerCase()}`}
+                                    >
+                                      {evidenceLabels[evidenceFor(node)]}
+                                    </b>
+                                  )}
                                 </button>
                               ))}
                             </div>
                           ))}
-                          {!graph?.nodes.length && (
-                            <div className="empty-state">
-                              Choose Add concept to link an idea to a course
-                              reading.
-                            </div>
-                          )}
                         </div>
                       )}
-                    </section>
-                    <aside className="panel graph-inspector">
-                      <div className="graph-inspector-head">
-                        <h3>Concept inspector</h3>
-                        <b>{selected?.evidence_level || "E0"}</b>
-                      </div>
-                      {selected && detail ? (
+                    </div>
+                  </section>
+                  {!overview && (
+                    <aside
+                      className="panel graph-inspector"
+                      aria-label={t("Concept details", "概念详情")}
+                    >
+                      {selected && detail?.id === selected.id ? (
                         <div className="graph-inspector-body" key={selectedId}>
-                          <div className="graph-section-title">
-                            {nameOf(
-                              graph?.groups.find(
-                                (group) => group.id === selected.group_id,
-                              ),
-                            ).toUpperCase()}
-                          </div>
-                          <h2>{detail.title}</h2>
-                          <div className="graph-badges">
-                            <span>
-                              {selected.evidence_level} ·{" "}
-                              {selected.evidence_level === "E3"
-                                ? "Exam-related signal"
-                                : selected.evidence_level === "E2"
-                                  ? "Lecture emphasis"
-                                  : selected.evidence_level === "E1"
-                                    ? "Reading-based"
-                                    : "No evidence grade"}
-                            </span>
-                            <span>Scope: {selected.assessment_scope}</span>
-                          </div>
-                          {selected.provenance === "reference_fixture" && (
-                            <div className="graph-source-warning">
-                              <strong>WHY THIS MATTERS · UNVERIFIED</strong>
-                              <p>
-                                {detail.why_matters ||
-                                  "Imported map analysis; check the original course source."}
-                              </p>
-                              <small>
-                                Imported analysis, verify against source.
-                              </small>
+                          {(!anchor ||
+                            anchor.group_id !== selected.group_id) && (
+                            <div className="graph-section-title">
+                              {nameOf(
+                                graph?.groups.find(
+                                  (group) => group.id === selected.group_id,
+                                ),
+                              ).toUpperCase()}
                             </div>
                           )}
-                          <div className="graph-section-title">
-                            CORE CONCEPT
-                          </div>
-                          <p className="graph-summary">{detail.summary}</p>
                           <ConceptLearningFields
+                            sources={
+                              <Originals
+                                key={detail.id}
+                                course={course.id}
+                                node={selected}
+                                detail={detail}
+                              />
+                            }
                             course={course}
                             concept={detail}
                             onSaved={() => setRevision((value) => value + 1)}
-                          />
-                          <div className="graph-section-title">
-                            SOURCE ANCHOR
-                          </div>
-                          <div className="graph-source">
-                            <b>{detail.source_title}</b>
-                            <Link
-                              to={`/materials?material=${detail.material_id}&passage=${detail.source_passage_id}&locator=${detail.locator_index}`}
-                            >
-                              <Locator
-                                kind={detail.locator_kind}
-                                index={detail.locator_index}
-                              />{" "}
-                              · View in context
-                            </Link>
-                            <p>{detail.source_text}</p>
-                            <a
-                              href={`/api/courses/${course.id}/materials/${detail.material_id}/original`}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Open local original ↗
-                            </a>
-                          </div>
-                          <div className="graph-section-title">RELATIONS</div>
-                          <div className="graph-neighbors">
-                            {graph?.relations
-                              .filter(
-                                (edge) =>
-                                  edge.source_id === selectedId ||
-                                  edge.target_id === selectedId,
-                              )
-                              .map((edge) => {
-                                const other = nodeById.get(
-                                  edge.source_id === selectedId
-                                    ? edge.target_id
-                                    : edge.source_id,
-                                );
-                                return (
-                                  <button
-                                    key={edge.id}
-                                    onClick={() =>
-                                      setSelectedId(other?.id ?? null)
-                                    }
-                                  >
-                                    {edge.source_id === selectedId ? "→" : "←"}{" "}
-                                    {other?.title}{" "}
-                                    <small>
-                                      {edge.label || edge.relation_type}
-                                    </small>
-                                  </button>
-                                );
-                              })}
-                            {!graph?.relations.some(
-                              (edge) =>
-                                edge.source_id === selectedId ||
-                                edge.target_id === selectedId,
-                            ) && <p>No relations recorded yet.</p>}
-                          </div>
+                          >
+                            <div className="graph-badges">
+                              {detail.provenance === "accepted_candidate" && (
+                                <span>{t("AI synthesis", "AI 整理")}</span>
+                              )}
+                              {selected.guide &&
+                              selected.guide.depth === reviewDepth(selected) ? (
+                                <Depth guide={selected.guide} />
+                              ) : (
+                                selectedTier !== "E0" && (
+                                  <span>
+                                    <b
+                                      className="concept-stars"
+                                      aria-hidden="true"
+                                    >
+                                      {marks[selectedTier]}
+                                    </b>{" "}
+                                    {evidenceLabels[selectedTier]}
+                                  </span>
+                                )
+                              )}
+                              {selected.assessment_scope !== "unknown" && (
+                                <span>
+                                  {selected.assessment_scope === "in"
+                                    ? t("In scope", "范围内")
+                                    : t("Out of scope", "范围外")}
+                                </span>
+                              )}
+                            </div>
+                            <p className="graph-summary">
+                              {prose(detail.summary)}
+                            </p>
+                            {connection?.label && (
+                              <p className="connection-reason">
+                                <strong>
+                                  {label(
+                                    nodeById.get(connection.source_id)?.title,
+                                    true,
+                                  )}{" "}
+                                  →{" "}
+                                  {label(
+                                    nodeById.get(connection.target_id)?.title,
+                                    true,
+                                  )}
+                                </strong>
+                                {prose(connection.label)}
+                              </p>
+                            )}
+                            {selected.guide &&
+                            selected.guide.depth === reviewDepth(selected) ? (
+                              <section className="course-evidence">
+                                <p>
+                                  <StudyText {...selected.guide.reason} />
+                                </p>
+                              </section>
+                            ) : (
+                              <CourseEvidence node={selected} />
+                            )}
+                            {selected.provenance === "reference_fixture" && (
+                              <div className="graph-source-warning">
+                                <strong>
+                                  {t(
+                                    "WHY THIS MATTERS · UNVERIFIED",
+                                    "重要性 · 未核实",
+                                  )}
+                                </strong>
+                                <p>
+                                  {detail.why_matters ||
+                                    t(
+                                      "Imported map analysis; check the original course source.",
+                                      "导入的地图分析，请核对课程原文。",
+                                    )}
+                                </p>
+                              </div>
+                            )}
+                            {detail.why_matters &&
+                              selected.provenance !== "reference_fixture" && (
+                                <p>
+                                  <strong>
+                                    {t("Why it matters", "重要性")}
+                                  </strong>{" "}
+                                  · {prose(detail.why_matters)}
+                                </p>
+                              )}
+                          </ConceptLearningFields>
+                          {!anchor && (
+                            <>
+                              <div className="graph-section-title">
+                                {t("RELATIONS", "关联")}
+                              </div>
+                              <div className="graph-neighbors">
+                                {graph?.relations
+                                  .filter(
+                                    (edge) =>
+                                      edge.source_id === selectedId ||
+                                      edge.target_id === selectedId,
+                                  )
+                                  .map((edge) => {
+                                    const other = nodeById.get(
+                                      edge.source_id === selectedId
+                                        ? edge.target_id
+                                        : edge.source_id,
+                                    );
+                                    return (
+                                      <button
+                                        key={edge.id}
+                                        onClick={() =>
+                                          setSelectedId(other?.id ?? null)
+                                        }
+                                      >
+                                        {edge.source_id === selectedId
+                                          ? "→"
+                                          : "←"}{" "}
+                                        {label(other?.title)}{" "}
+                                        <small>
+                                          {label(edge.label) ||
+                                            edge.relation_type}
+                                        </small>
+                                      </button>
+                                    );
+                                  })}
+                                {!graph?.relations.some(
+                                  (edge) =>
+                                    edge.source_id === selectedId ||
+                                    edge.target_id === selectedId,
+                                ) && (
+                                  <p>
+                                    {t(
+                                      "No relations recorded yet.",
+                                      "尚未记录关联。",
+                                    )}
+                                  </p>
+                                )}
+                              </div>
+                            </>
+                          )}
                           <div className="graph-inspector-actions">
                             <Link
                               className="primary"
                               to={`/study?concept=${selectedId}`}
                             >
-                              Study concept
+                              {t("Study concept", "复习概念")}
                             </Link>
                             <button
                               onClick={() => setEditing((value) => !value)}
                             >
-                              {editing ? "Close editor" : "Edit concept"}
+                              {editing
+                                ? t("Close editor", "关闭编辑")
+                                : t("Edit concept", "编辑概念")}
                             </button>
                           </div>
                           {editing && (
@@ -918,7 +1357,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                               onSubmit={(event) => void saveConcept(event)}
                             >
                               <label>
-                                Title
+                                {t("Title", "标题")}
                                 <input
                                   value={title}
                                   required
@@ -928,7 +1367,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                                 />
                               </label>
                               <label>
-                                Explanation
+                                {t("Explanation", "解释")}
                                 <textarea
                                   value={summary}
                                   required
@@ -939,14 +1378,16 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                                 />
                               </label>
                               <label>
-                                Group
+                                {t("Group", "分组")}
                                 <select
                                   value={groupId}
                                   onChange={(event) =>
                                     setGroupId(event.target.value)
                                   }
                                 >
-                                  <option value="">Unsorted</option>
+                                  <option value="">
+                                    {t("Unsorted", "未分组")}
+                                  </option>
                                   {graph?.groups.map((group) => (
                                     <option key={group.id} value={group.id}>
                                       {nameOf(group)}
@@ -954,125 +1395,25 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                                   ))}
                                 </select>
                               </label>
-                              <button className="primary">Save concept</button>
+                              <button className="primary">
+                                {t("Save concept", "保存概念")}
+                              </button>
                             </form>
                           )}
                         </div>
                       ) : (
                         <div className="empty-state">
-                          Choose a concept in the map or outline.{" "}
-                          <Link to="/materials">
-                            Add concepts from a source
-                          </Link>
-                          .
+                          {selected
+                            ? t("Loading concept…", "正在加载概念…")
+                            : t("Select a concept", "选择概念")}
                         </div>
                       )}
                     </aside>
-                  </div>
-                )}
-              </>
+                  )}
+                </div>
+              </div>
             )
           )}
-          <details className="panel graph-editor">
-            <summary>Edit course map</summary>
-            <div className="graph-editor-grid">
-              <form onSubmit={(event) => void addGroup(event)}>
-                <h3>Add a group</h3>
-                <p>Organize concepts into the course's reasoning structure.</p>
-                <input
-                  aria-label="New group title"
-                  placeholder="Group title"
-                  value={newGroup}
-                  onChange={(event) => setNewGroup(event.target.value)}
-                />
-                <button disabled={!newGroup.trim()}>Add group</button>
-              </form>
-              <form onSubmit={(event) => void addRelation(event)}>
-                <h3>Add a directed relation</h3>
-                <p>The selected concept is the starting point.</p>
-                <select
-                  aria-label="Target concept"
-                  value={relationTarget}
-                  onChange={(event) => setRelationTarget(event.target.value)}
-                >
-                  <option value="">Choose target concept</option>
-                  {graph?.nodes
-                    .filter((node) => node.id !== selectedId)
-                    .map((node) => (
-                      <option key={node.id} value={node.id}>
-                        {node.title}
-                      </option>
-                    ))}
-                </select>
-                <select
-                  aria-label="Relation type"
-                  value={relationType}
-                  onChange={(event) => setRelationType(event.target.value)}
-                >
-                  <option value="leads_to">Leads to</option>
-                  <option value="prerequisite">Prerequisite</option>
-                  <option value="supports">Supports</option>
-                  <option value="contrasts">Contrasts</option>
-                  <option value="applies_to">Applies to</option>
-                </select>
-                <input
-                  aria-label="Relation label"
-                  placeholder="Optional relation label"
-                  value={relationLabel}
-                  onChange={(event) => setRelationLabel(event.target.value)}
-                />
-                <button disabled={!selectedId || !relationTarget}>
-                  Save relation
-                </button>
-              </form>
-              <div>
-                <h3>Relations for selected concept</h3>
-                {graph?.relations
-                  .filter(
-                    (edge) =>
-                      edge.source_id === selectedId ||
-                      edge.target_id === selectedId,
-                  )
-                  .map((edge) => (
-                    <div className="graph-edit-relation" key={edge.id}>
-                      <span>
-                        {nodeById.get(edge.source_id)?.title} →{" "}
-                        {nodeById.get(edge.target_id)?.title}
-                      </span>
-                      <button onClick={() => void removeRelation(edge)}>
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-              </div>
-            </div>
-          </details>
-          {graph && graph.nodes.length > 0 && course && (
-            <details className="panel graph-editor">
-              <summary>Edit reasoning routes</summary>
-              <RouteEditor
-                course={course}
-                graph={graph}
-                selectedConceptId={selectedId}
-                onSaved={(id) => {
-                  setRouteId(id);
-                  setRouteStep(0);
-                  setRevision((value) => value + 1);
-                  setNotice(id ? "Route saved." : "Route deleted.");
-                }}
-              />
-            </details>
-          )}
-          {graph &&
-            (graph.groups.length > 0 || graph.nodes.length > 0) &&
-            course && (
-              <GraphMetadataEditor
-                course={course}
-                graph={graph}
-                selectedId={selectedId}
-                onSaved={() => setRevision((value) => value + 1)}
-              />
-            )}
         </>
       )}
     </>

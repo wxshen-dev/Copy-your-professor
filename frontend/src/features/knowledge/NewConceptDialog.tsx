@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import {
   useEffect,
   useLayoutEffect,
@@ -19,6 +20,8 @@ type Props = {
 };
 
 export function NewConceptDialog({ courseId, onClose, onSaved }: Props) {
+  const { t } = useLanguage();
+
   const dialog = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
@@ -113,10 +116,10 @@ export function NewConceptDialog({ courseId, onClose, onSaved }: Props) {
       }}
     >
       <form onSubmit={save}>
-        <h2 id="new-title">Add concept</h2>
+        <h2 id="new-title">{t("Add concept", "添加概念")}</h2>
         <fieldset disabled={saving}>
           <label>
-            Concept name
+            {t("Concept name", "概念名称")}
             <input
               required
               maxLength={240}
@@ -125,7 +128,7 @@ export function NewConceptDialog({ courseId, onClose, onSaved }: Props) {
             />
           </label>
           <label>
-            In your own words
+            {t("In your own words", "用自己的话描述")}
             <textarea
               required
               rows={3}
@@ -137,15 +140,15 @@ export function NewConceptDialog({ courseId, onClose, onSaved }: Props) {
           {file ? (
             <div className="citation-heading">
               <button type="button" onClick={reset}>
-                Change file
+                {t("Change file", "更换文件")}
               </button>
               <FullName name={file.title} />
             </div>
           ) : (
             <label>
-              Find a course material
+              {t("Find a course material", "查找课程资料")}
               <input
-                placeholder="Search by title or module"
+                placeholder={t("Search by title or module", "搜索标题或模块")}
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
@@ -154,16 +157,14 @@ export function NewConceptDialog({ courseId, onClose, onSaved }: Props) {
               />
             </label>
           )}
-          <p>
-            {file
-              ? "Select the text that supports this concept."
-              : "Choose a material to cite."}
-          </p>
+          {file && <p>{t("Supporting passage", "引用段落")}</p>}
           <div
             className="citation-list"
             key={material ? material + "-" + part : "files-" + offset}
           >
-            {!current && !error && <p role="status">Loading…</p>}
+            {!current && !error && (
+              <p role="status">{t("Loading…", "加载中…")}</p>
+            )}
             {!material &&
               files?.items.map((f) => (
                 <button
@@ -191,13 +192,17 @@ export function NewConceptDialog({ courseId, onClose, onSaved }: Props) {
             {current && !current.total && (
               <p>
                 {file ? (
-                  "No text available. Choose another file."
+                  t(
+                    "No text available. Choose another file.",
+                    "没有可用文本，请选择其他文件。",
+                  )
                 ) : search ? (
-                  "No matching materials."
+                  t("No matching materials.", "找不到对应资料。")
                 ) : (
                   <>
-                    Add a readable file in{" "}
-                    <Link to="/materials">Materials</Link> first.
+                    {t("Add a readable file in", "请先添加可阅读的文件，前往")}{" "}
+                    <Link to="/materials">{t("Materials", "课程资料")}</Link>{" "}
+                    first.
                   </>
                 )}
               </p>
@@ -214,7 +219,7 @@ export function NewConceptDialog({ courseId, onClose, onSaved }: Props) {
                     : setOffset(offset - current.limit)
                 }
               >
-                Previous
+                {t("Previous", "上一页")}
               </button>
               <span>
                 {current.offset + 1}–{current.offset + current.items.length} of{" "}
@@ -229,7 +234,7 @@ export function NewConceptDialog({ courseId, onClose, onSaved }: Props) {
                     : setOffset(offset + current.limit)
                 }
               >
-                Next
+                {t("Next", "下一页")}
               </button>
             </div>
           )}
@@ -241,13 +246,13 @@ export function NewConceptDialog({ courseId, onClose, onSaved }: Props) {
             disabled={saving}
             onClick={() => dismiss(dialog.current, onClose)}
           >
-            Cancel
+            {t("Cancel", "取消")}
           </button>
           <button
             className="primary"
             disabled={saving || !chosen || !title.trim() || !summary.trim()}
           >
-            {saving ? "Saving…" : "Save concept"}
+            {saving ? t("Saving…", "保存中…") : t("Save concept", "保存概念")}
           </button>
         </div>
       </form>

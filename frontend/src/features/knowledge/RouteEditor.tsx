@@ -1,3 +1,5 @@
+import {useMapText} from "../../shared/ui/MapLanguage";
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   api,
@@ -19,6 +21,9 @@ export function RouteEditor({
   selectedConceptId: number | null;
   onSaved: (id: number | null) => void;
 }) {
+  const { t } = useLanguage();
+  const {label}=useMapText();
+
   const [routeId, setRouteId] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [question, setQuestion] = useState("");
@@ -38,7 +43,7 @@ export function RouteEditor({
         (selectedConceptId
           ? [
               { concept_id: selectedConceptId, guidance: "" },
-              { concept_id: selectedConceptId, guidance: "" },
+              { concept_id: 0, guidance: "" },
             ]
           : []),
     );
@@ -105,14 +110,14 @@ export function RouteEditor({
   }
 
   return (
-    <section className="graph-route-editor" aria-label="Reasoning route editor">
-      <h3>Reasoning routes</h3>
-      <p>
-        Build a question-led path through at least two course concepts. Changes
-        are saved to this course.
-      </p>
+    <section
+      className="graph-route-editor"
+      aria-label={t("Reasoning route editor", "编辑路线")}
+    >
+      <h3>{t("Reasoning routes", "推理路线")}</h3>
+      <p>{t("At least two concepts required.", "至少选择两个概念。")}</p>
       <label>
-        Route to edit
+        {t("Route to edit", "选择路线")}
         <select
           value={routeId ?? ""}
           onChange={(event) =>
@@ -123,17 +128,17 @@ export function RouteEditor({
             )
           }
         >
-          <option value="">New route</option>
+          <option value="">{t("New route", "新路线")}</option>
           {graph.routes.map((route) => (
             <option key={route.id} value={route.id}>
-              {route.title}
+              {label(route.title)}
             </option>
           ))}
         </select>
       </label>
       <form onSubmit={(event) => void save(event)}>
         <label>
-          Route title
+          {t("Route title", "路线标题")}
           <input
             required
             maxLength={240}
@@ -142,7 +147,7 @@ export function RouteEditor({
           />
         </label>
         <label>
-          Question or goal
+          {t("Question or goal", "问题或目标")}
           <textarea
             rows={2}
             maxLength={2000}
@@ -150,28 +155,33 @@ export function RouteEditor({
             onChange={(event) => setQuestion(event.target.value)}
           />
         </label>
-        <div className="graph-section-title">ORDERED STEPS</div>
+        <div className="graph-section-title">
+          {t("ORDERED STEPS", "推理步骤")}
+        </div>
         {steps.map((step, index) => (
           <div className="route-edit-step" key={index}>
             <b>{index + 1}</b>
             <select
-              aria-label={`Concept for step ${index + 1}`}
+              aria-label={t(
+                `Concept for step ${index + 1}`,
+                `第 ${index + 1} 步概念`,
+              )}
               value={step.concept_id || ""}
               onChange={(event) =>
                 changeStep(index, { concept_id: Number(event.target.value) })
               }
               required
             >
-              <option value="">Choose concept</option>
+              <option value="">{t("Choose concept", "选择概念")}</option>
               {graph.nodes.map((node) => (
                 <option key={node.id} value={node.id}>
-                  {node.title}
+                  {label(node.title)}
                 </option>
               ))}
             </select>
             <input
               aria-label={`Guidance for step ${index + 1}`}
-              placeholder="Reasoning guidance"
+              placeholder={t("Reasoning guidance", "推理提示")}
               maxLength={4000}
               value={step.guidance}
               onChange={(event) =>
@@ -187,7 +197,7 @@ export function RouteEditor({
               }
               disabled={steps.length <= 2}
             >
-              Remove
+              {t("Remove", "移除")}
             </button>
             <button
               type="button"
@@ -201,6 +211,7 @@ export function RouteEditor({
                   return next;
                 })
               }
+              aria-label={t("Move up", "上移")}
               disabled={index === 0}
             >
               ↑
@@ -214,21 +225,21 @@ export function RouteEditor({
               setSteps((current) => [
                 ...current,
                 {
-                  concept_id: selectedConceptId ?? graph.nodes[0]?.id ?? 0,
+                  concept_id: 0,
                   guidance: "",
                 },
               ])
             }
             disabled={steps.length >= 30 || !graph.nodes.length}
           >
-            Add step
+            {t("Add step", "添加步骤")}
           </button>
           <button className="primary" disabled={busy || steps.length < 2}>
-            Save route
+            {t("Save route", "保存路线")}
           </button>
           {routeId !== null && (
             <button type="button" onClick={() => void remove()} disabled={busy}>
-              Delete route
+              {t("Delete route", "删除路线")}
             </button>
           )}
         </div>
