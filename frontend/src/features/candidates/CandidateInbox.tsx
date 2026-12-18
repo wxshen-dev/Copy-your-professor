@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   api,
@@ -39,6 +40,8 @@ export function CandidateInbox({
   graph: Graph | null;
   onReviewed: () => void;
 }) {
+  const { t } = useLanguage();
+
   const [items, setItems] = useState<CandidateChange[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -141,11 +144,19 @@ export function CandidateInbox({
         setCreating(false);
         setSelectedId(result.id);
         setNotice(
-          "Candidate queued. The course model is unchanged until acceptance.",
+          t(
+            "Candidate queued. The course model is unchanged until acceptance.",
+            "已加入待审列表，采纳后才会更新课程。",
+          ),
         );
       } else if (selected) {
         await api.updateCandidate(course.id, selected.id, draft);
-        setNotice("Candidate edits saved. Review before accepting.");
+        setNotice(
+          t(
+            "Candidate edits saved. Review before accepting.",
+            "修改已保存，采纳前请核对。",
+          ),
+        );
       }
       setRevision((current) => current + 1);
     } catch (issue) {
@@ -214,23 +225,23 @@ export function CandidateInbox({
   return (
     <section className="panel lens-panel candidate-inbox">
       <header>
-        <h2>After-class inbox</h2>
-        <span className="lens-badge">{total} pending</span>
+        <h2>{t("After-class inbox", "课后复核")}</h2>
+        {total > 0 && (
+          <span className="lens-badge">
+            {total} {t("pending", "待审")}
+          </span>
+        )}
+        {creating ? (
+          <button disabled={busy} onClick={() => setCreating(false)}>
+            {t("Cancel", "取消")}
+          </button>
+        ) : (
+          <button onClick={startCreate} disabled={!graph?.nodes.length}>
+            {t("Draft from source", "从资料提取")}
+          </button>
+        )}
       </header>
       <div className="candidate-body">
-        <p>
-          Review source-linked concept, relation and signal suggestions
-          individually. Imported claims stay unverified.
-        </p>
-        <button onClick={startCreate} disabled={!graph?.nodes.length}>
-          Draft candidate from source
-        </button>
-        {!items.length && !creating && (
-          <div className="empty-state">
-            No pending candidates. A finalized classroom transcript can add
-            suggestions here; you can also draft one from an existing source.
-          </div>
-        )}
         {items.length > 0 && (
           <div className="candidate-list">
             {items.map((item) => (
@@ -258,21 +269,17 @@ export function CandidateInbox({
             className="candidate-form"
             onSubmit={(event) => void save(event)}
           >
-            <h3>
-              {creating
-                ? "Draft a candidate"
-                : `Review ${selected?.kind} candidate`}
-            </h3>
+            {!creating && <h3>{t("Review suggestion", "复核建议")}</h3>}
             {creating ? (
               <>
                 <label>
-                  Source concept
+                  {t("Source concept", "来源概念")}
                   <select
                     value={sourceConceptId}
                     onChange={(event) => setSourceConceptId(event.target.value)}
                     required
                   >
-                    <option value="">Choose concept</option>
+                    <option value="">{t("Choose concept", "选择概念")}</option>
                     {graph?.nodes.map((node) => (
                       <option key={node.id} value={node.id}>
                         {node.title}
@@ -281,22 +288,26 @@ export function CandidateInbox({
                   </select>
                 </label>
                 <label>
-                  Change type
+                  {t("Change type", "修改类型")}
                   <select
                     value={kind}
                     onChange={(event) =>
                       changeKind(event.target.value as CandidateChange["kind"])
                     }
                   >
-                    <option value="concept">Concept</option>
-                    <option value="relation">Directed relation</option>
-                    <option value="signal">Professor Lens signal</option>
+                    <option value="concept">{t("Concept", "概念")}</option>
+                    <option value="relation">
+                      {t("Directed relation", "有向关联")}
+                    </option>
+                    <option value="signal">
+                      {t("Professor Lens signal", "教授重点")}
+                    </option>
                   </select>
                 </label>
                 {inference?.cloud_llm_enabled ? (
                   <div className="candidate-inference">
                     <label>
-                      Text analysis provider
+                      {t("Text analysis provider", "文本分析工具")}
                       <select
                         value={provider}
                         onChange={(event) =>
@@ -309,13 +320,13 @@ export function CandidateInbox({
                           value="codex_cli"
                           disabled={!inference.codex_cli_found}
                         >
-                          Codex official CLI
+                          {t("Codex official CLI", "Codex 官方 CLI")}
                         </option>
                         <option
                           value="claude_cli"
                           disabled={!inference.claude_cli_found}
                         >
-                          Claude official CLI
+                          {t("Claude official CLI", "Claude 官方 CLI")}
                         </option>
                       </select>
                     </label>
@@ -330,38 +341,41 @@ export function CandidateInbox({
                           : !inference.claude_cli_found)
                       }
                     >
-                      Suggest concepts from this passage
+                      {t(
+                        "Suggest concepts from this passage",
+                        "从这段话提取概念",
+                      )}
                     </button>
                     <small>
-                      The CLI may contact your cloud account. Suggestions remain
-                      pending until accepted.
+                      {t(
+                        "The CLI may use cloud quota. Review before accepting.",
+                        "可能消耗云端额度，采纳前请复核。",
+                      )}
                     </small>
                   </div>
                 ) : (
                   <p className="candidate-inference-note">
-                    Codex/Claude text suggestions are off in local
-                    configuration. Manual source-linked candidates are
-                    available.
+                    {t("AI suggestions off", "AI 建议已关闭")}
                   </p>
                 )}
               </>
             ) : (
               <div className="candidate-source">
-                <b>Source passage</b>
+                <b>{t("Source passage", "来源原文")}</b>
                 <p>{selected?.source_text}</p>
                 <a
                   href={`/api/courses/${course.id}/materials/${selected?.material_id}/original`}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Open original ↗
+                  {t("Open original ↗", "打开原文 ↗")}
                 </a>
               </div>
             )}
             {kind === "concept" && (
               <>
                 <label>
-                  Concept title
+                  {t("Concept title", "概念名称")}
                   <input
                     required
                     maxLength={240}
@@ -370,7 +384,7 @@ export function CandidateInbox({
                   />
                 </label>
                 <label>
-                  Explanation
+                  {t("Explanation", "解释")}
                   <textarea
                     required
                     rows={3}
@@ -380,7 +394,7 @@ export function CandidateInbox({
                   />
                 </label>
                 <label>
-                  Group
+                  {t("Group", "分组")}
                   <select
                     value={value(draft, "group_id")}
                     onChange={(event) =>
@@ -390,7 +404,7 @@ export function CandidateInbox({
                       )
                     }
                   >
-                    <option value="">Unsorted</option>
+                    <option value="">{t("Unsorted", "未分组")}</option>
                     {graph?.groups.map((group) => (
                       <option key={group.id} value={group.id}>
                         {group.title}
@@ -403,7 +417,7 @@ export function CandidateInbox({
             {kind === "relation" && (
               <>
                 <label>
-                  From concept
+                  {t("From concept", "起点")}
                   <select
                     required
                     value={value(draft, "source_id")}
@@ -411,7 +425,7 @@ export function CandidateInbox({
                       change("source_id", Number(event.target.value))
                     }
                   >
-                    <option value="0">Choose concept</option>
+                    <option value="0">{t("Choose concept", "选择概念")}</option>
                     {graph?.nodes.map((node) => (
                       <option key={node.id} value={node.id}>
                         {node.title}
@@ -420,7 +434,7 @@ export function CandidateInbox({
                   </select>
                 </label>
                 <label>
-                  To concept
+                  {t("To concept", "终点")}
                   <select
                     required
                     value={value(draft, "target_id")}
@@ -428,7 +442,7 @@ export function CandidateInbox({
                       change("target_id", Number(event.target.value))
                     }
                   >
-                    <option value="0">Choose concept</option>
+                    <option value="0">{t("Choose concept", "选择概念")}</option>
                     {graph?.nodes.map((node) => (
                       <option key={node.id} value={node.id}>
                         {node.title}
@@ -437,22 +451,26 @@ export function CandidateInbox({
                   </select>
                 </label>
                 <label>
-                  Relation type
+                  {t("Relation type", "关联类型")}
                   <select
                     value={value(draft, "relation_type")}
                     onChange={(event) =>
                       change("relation_type", event.target.value)
                     }
                   >
-                    <option value="leads_to">Leads to</option>
-                    <option value="prerequisite">Prerequisite</option>
-                    <option value="supports">Supports</option>
-                    <option value="contrasts">Contrasts</option>
-                    <option value="applies_to">Applies to</option>
+                    <option value="leads_to">{t("Leads to", "指向")}</option>
+                    <option value="prerequisite">
+                      {t("Prerequisite", "前提")}
+                    </option>
+                    <option value="supports">{t("Supports", "支持")}</option>
+                    <option value="contrasts">{t("Contrasts", "对比")}</option>
+                    <option value="applies_to">
+                      {t("Applies to", "适用于")}
+                    </option>
                   </select>
                 </label>
                 <label>
-                  Relation label
+                  {t("Relation label", "关系说明")}
                   <input
                     maxLength={160}
                     value={value(draft, "label")}
@@ -464,7 +482,7 @@ export function CandidateInbox({
             {kind === "signal" && (
               <>
                 <label>
-                  Concept
+                  {t("Concept", "概念")}
                   <select
                     required
                     value={value(draft, "concept_id")}
@@ -472,7 +490,7 @@ export function CandidateInbox({
                       change("concept_id", Number(event.target.value))
                     }
                   >
-                    <option value="0">Choose concept</option>
+                    <option value="0">{t("Choose concept", "选择概念")}</option>
                     {graph?.nodes.map((node) => (
                       <option key={node.id} value={node.id}>
                         {node.title}
@@ -481,26 +499,35 @@ export function CandidateInbox({
                   </select>
                 </label>
                 <label>
-                  Claim kind
+                  {t("Claim kind", "陈述类型")}
                   <select
                     value={value(draft, "claim_kind")}
                     onChange={(event) =>
                       change("claim_kind", event.target.value)
                     }
                   >
-                    <option value="student_note">Student note</option>
-                    <option value="source_excerpt">Source excerpt</option>
-                    <option value="instructor_statement">
-                      Instructor statement, unverified
+                    <option value="student_note">
+                      {t("Student note", "学生笔记")}
                     </option>
-                    <option value="rubric">Rubric, unverified</option>
+                    <option value="source_excerpt">
+                      {t("Source excerpt", "原文节选")}
+                    </option>
+                    <option value="instructor_statement">
+                      {t(
+                        "Instructor statement, unverified",
+                        "教授陈述，待核实",
+                      )}
+                    </option>
+                    <option value="rubric">
+                      {t("Rubric, unverified", "评分标准，待核实")}
+                    </option>
                     <option value="reference_analysis">
-                      Reference analysis
+                      {t("Reference analysis", "参考分析")}
                     </option>
                   </select>
                 </label>
                 <label>
-                  Claim
+                  {t("Claim", "陈述")}
                   <textarea
                     required
                     rows={3}
@@ -512,7 +539,7 @@ export function CandidateInbox({
                   />
                 </label>
                 <label>
-                  Signal title
+                  {t("Signal title", "标题")}
                   <input
                     required
                     maxLength={240}
@@ -521,7 +548,7 @@ export function CandidateInbox({
                   />
                 </label>
                 <label>
-                  Interpretation
+                  {t("Interpretation", "解读")}
                   <textarea
                     required
                     rows={3}
@@ -533,24 +560,32 @@ export function CandidateInbox({
                   />
                 </label>
                 <label>
-                  Signal type
+                  {t("Signal type", "重点类型")}
                   <select
                     value={value(draft, "signal_type")}
                     onChange={(event) =>
                       change("signal_type", event.target.value)
                     }
                   >
-                    <option value="lecture_emphasis">Lecture emphasis</option>
-                    <option value="exam_related">Exam related</option>
-                    <option value="reading_based">Reading based</option>
-                    <option value="reasoning_pattern">Reasoning pattern</option>
+                    <option value="lecture_emphasis">
+                      {t("Lecture emphasis", "课堂强调")}
+                    </option>
+                    <option value="exam_related">
+                      {t("Exam related", "考试相关")}
+                    </option>
+                    <option value="reading_based">
+                      {t("Reading based", "阅读内容")}
+                    </option>
+                    <option value="reasoning_pattern">
+                      {t("Reasoning pattern", "推理方式")}
+                    </option>
                     <option value="answer_expectation">
-                      Answer expectation
+                      {t("Answer expectation", "作答要求")}
                     </option>
                   </select>
                 </label>
                 <label>
-                  Evidence level
+                  {t("Evidence level", "证据等级")}
                   <select
                     value={value(draft, "evidence_level")}
                     onChange={(event) =>
@@ -567,7 +602,9 @@ export function CandidateInbox({
             )}
             <div className="candidate-actions">
               <button className="primary" disabled={busy}>
-                {creating ? "Queue candidate" : "Save edits"}
+                {creating
+                  ? t("Queue candidate", "加入待审")
+                  : t("Save edits", "保存修改")}
               </button>
               {selected && (
                 <>
@@ -576,14 +613,14 @@ export function CandidateInbox({
                     onClick={() => void review("accept")}
                     disabled={busy}
                   >
-                    Accept into course
+                    {t("Accept into course", "采纳并加入课程")}
                   </button>
                   <button
                     type="button"
                     onClick={() => void review("reject")}
                     disabled={busy}
                   >
-                    Reject
+                    {t("Reject", "拒绝")}
                   </button>
                 </>
               )}
@@ -596,7 +633,7 @@ export function CandidateInbox({
               disabled={!offset}
               onClick={() => setOffset(Math.max(0, offset - 50))}
             >
-              Previous
+              {t("Previous", "上一页")}
             </button>
             <span>
               {offset + 1}–{Math.min(offset + 50, total)} of {total}
@@ -605,7 +642,7 @@ export function CandidateInbox({
               disabled={offset + 50 >= total}
               onClick={() => setOffset(offset + 50)}
             >
-              Next
+              {t("Next", "下一页")}
             </button>
           </div>
         )}

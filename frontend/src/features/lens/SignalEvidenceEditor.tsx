@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   api,
@@ -15,6 +16,8 @@ export function SignalEvidenceEditor({
   signal: ProfessorSignal;
   onSaved: () => void;
 }) {
+  const { t } = useLanguage();
+
   const [claim, setClaim] = useState(signal.evidence.claim_text);
   const [claimKind, setClaimKind] = useState<EvidenceRecord["claim_kind"]>(
     signal.evidence.claim_kind,
@@ -56,7 +59,10 @@ export function SignalEvidenceEditor({
     event.preventDefault();
     if (verification === "verified" && !checked) {
       setError(
-        "Open and check the original source before marking evidence verified.",
+        t(
+          "Open and check the original source before marking evidence verified.",
+          "请先核实原文再标记。",
+        ),
       );
       return;
     }
@@ -71,7 +77,9 @@ export function SignalEvidenceEditor({
         source_note: note.trim() || null,
         verification,
       });
-      setNotice("Evidence saved with its source link.");
+      setNotice(
+        t("Evidence saved with its source link.", "已保存证据和出处。"),
+      );
       onSaved();
     } catch (issue) {
       setError((issue as Error).message);
@@ -91,7 +99,7 @@ export function SignalEvidenceEditor({
         signal_type: signalType,
         evidence_level: level,
       });
-      setNotice("Signal interpretation saved.");
+      setNotice(t("Signal interpretation saved.", "已保存解读。"));
       onSaved();
     } catch (issue) {
       setError((issue as Error).message);
@@ -101,26 +109,36 @@ export function SignalEvidenceEditor({
   }
   return (
     <details className="lens-signal-editor">
-      <summary>Edit evidence and interpretation</summary>
+      <summary>
+        {t("Edit evidence and interpretation", "编辑证据和解读")}
+      </summary>
       <form onSubmit={(event) => void saveEvidence(event)}>
-        <h3>Evidence record</h3>
+        <h3>{t("Evidence record", "证据记录")}</h3>
         <label>
-          Claim type
+          {t("Claim type", "陈述类型")}
           <select
             value={claimKind}
             onChange={(event) =>
               setClaimKind(event.target.value as EvidenceRecord["claim_kind"])
             }
           >
-            <option value="rubric">Rubric</option>
-            <option value="instructor_statement">Instructor statement</option>
-            <option value="source_excerpt">Source excerpt</option>
-            <option value="reference_analysis">Reference analysis</option>
-            <option value="student_note">Student note</option>
+            <option value="rubric">{t("Rubric", "评分标准")}</option>
+            <option value="instructor_statement">
+              {t("Instructor statement", "教授陈述")}
+            </option>
+            <option value="source_excerpt">
+              {t("Source excerpt", "原文节选")}
+            </option>
+            <option value="reference_analysis">
+              {t("Reference analysis", "参考分析")}
+            </option>
+            <option value="student_note">
+              {t("Student note", "学生笔记")}
+            </option>
           </select>
         </label>
         <label>
-          Claim or excerpt
+          {t("Claim or excerpt", "陈述或节选")}
           <textarea
             required
             rows={4}
@@ -130,7 +148,7 @@ export function SignalEvidenceEditor({
           />
         </label>
         <label>
-          Speaker, if identified
+          {t("Speaker, if identified", "说话人（如已确认）")}
           <input
             maxLength={160}
             value={speaker}
@@ -138,7 +156,7 @@ export function SignalEvidenceEditor({
           />
         </label>
         <label>
-          Source note
+          {t("Source note", "出处说明")}
           <input
             maxLength={400}
             value={note}
@@ -146,7 +164,7 @@ export function SignalEvidenceEditor({
           />
         </label>
         <label>
-          Verification
+          {t("Verification", "核实情况")}
           <select
             value={verification}
             onChange={(event) =>
@@ -155,10 +173,10 @@ export function SignalEvidenceEditor({
               )
             }
           >
-            <option value="unverified">Unverified</option>
-            <option value="conflicted">Conflicted</option>
+            <option value="unverified">{t("Unverified", "未核实")}</option>
+            <option value="conflicted">{t("Conflicted", "存在冲突")}</option>
             <option value="verified" disabled={fixture}>
-              Verified against original
+              {t("Verified against original", "已核对原文")}
             </option>
           </select>
         </label>
@@ -169,23 +187,28 @@ export function SignalEvidenceEditor({
               checked={checked}
               onChange={(event) => setChecked(event.target.checked)}
             />{" "}
-            I checked the original source and attribution.
+            {t(
+              "I checked the original source and attribution.",
+              "已核对原始资料和归属。",
+            )}
           </label>
         )}
         {fixture && (
           <p>
-            Reference fixture claims cannot be marked verified from the imported
-            map alone.
+            {t(
+              "Reference fixture claims cannot be marked verified from the imported map alone.",
+              "仅凭导入地图不能确认陈述。",
+            )}
           </p>
         )}
         <button className="primary" disabled={busy}>
-          Save evidence
+          {t("Save evidence", "保存证据")}
         </button>
       </form>
       <form onSubmit={(event) => void saveSignal(event)}>
-        <h3>Interpretation</h3>
+        <h3>{t("Interpretation", "解读")}</h3>
         <label>
-          Title
+          {t("Title", "标题")}
           <input
             required
             maxLength={240}
@@ -194,7 +217,7 @@ export function SignalEvidenceEditor({
           />
         </label>
         <label>
-          Rationale
+          {t("Rationale", "理由")}
           <textarea
             required
             rows={4}
@@ -204,7 +227,7 @@ export function SignalEvidenceEditor({
           />
         </label>
         <label>
-          Signal type
+          {t("Signal type", "重点类型")}
           <select
             value={signalType}
             onChange={(event) =>
@@ -213,15 +236,25 @@ export function SignalEvidenceEditor({
               )
             }
           >
-            <option value="exam_related">Exam related</option>
-            <option value="lecture_emphasis">Lecture emphasis</option>
-            <option value="reading_based">Reading based</option>
-            <option value="reasoning_pattern">Reasoning pattern</option>
-            <option value="answer_expectation">Answer expectation</option>
+            <option value="exam_related">
+              {t("Exam related", "考试相关")}
+            </option>
+            <option value="lecture_emphasis">
+              {t("Lecture emphasis", "课堂强调")}
+            </option>
+            <option value="reading_based">
+              {t("Reading based", "阅读内容")}
+            </option>
+            <option value="reasoning_pattern">
+              {t("Reasoning pattern", "推理方式")}
+            </option>
+            <option value="answer_expectation">
+              {t("Answer expectation", "作答要求")}
+            </option>
           </select>
         </label>
         <label>
-          Evidence level
+          {t("Evidence level", "证据等级")}
           <select
             value={level}
             onChange={(event) =>
@@ -235,7 +268,7 @@ export function SignalEvidenceEditor({
           </select>
         </label>
         <button className="primary" disabled={busy}>
-          Save interpretation
+          {t("Save interpretation", "保存解读")}
         </button>
       </form>
       {error && (
