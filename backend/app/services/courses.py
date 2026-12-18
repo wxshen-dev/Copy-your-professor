@@ -65,7 +65,7 @@ def update_local_settings(db: Session, values: dict[str, object]) -> LocalSettin
 
 
 def inference_status() -> dict[str, object]:
-    return {"cloud_llm_enabled": settings.cloud_llm_enabled,
+    return {"cloud_llm_enabled": settings.cloud_llm_enabled, "study_cli_enabled": settings.study_enabled,
             "codex_cli_found": shutil.which("codex") is not None,
             "claude_cli_found": shutil.which("claude") is not None,
             "inference_verified": False}

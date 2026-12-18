@@ -36,3 +36,26 @@ def test_codex_and_claude_cli_outputs_are_validated_without_network(monkeypatch)
     assert llm.suggest_concepts("No relevant concept.", "claude_cli").concepts == []
     assert all(kwargs["cwd"] and kwargs["input"].startswith("Extract at most five") for _, kwargs in calls)
     assert "--sandbox" in calls[0][0] and "--tools" in calls[1][0]
+
+
+@pytest.mark.parametrize("provider", ["codex_cli", "claude_cli"])
+def test_discussion_cli_structured_fixture(provider, monkeypatch):
+    monkeypatch.setattr(settings, "cloud_llm_enabled", True)
+    monkeypatch.setattr(llm.shutil, "which", lambda name: name)
+    monkeypatch.setenv("CANVAS_TOKEN", "test-only")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+
+    def fixture(command, **kwargs):
+        payload = {"answer_en": "Which sample?", "answer_zh": "哪个样本？", "explanation_en": "Clarify.",
+                   "explanation_zh": "请澄清。", "evidence_status": "general_knowledge_only"}
+        assert not {"CANVAS_TOKEN", "OPENAI_API_KEY", "DATABASE_URL"} & kwargs["env"].keys()
+        assert "selected_turn" in kwargs["input"] and "permitted class discussion" in kwargs["input"]
+        if provider == "claude_cli":
+            assert "--no-session-persistence" in command and "--json-schema" in command
+            return SimpleNamespace(returncode=0, stdout=json.dumps({"structured_output": payload}))
+        schema = json.loads(Path(command[command.index("--output-schema")+1]).read_text(encoding="utf-8"))
+        assert not schema["additionalProperties"]
+        Path(command[command.index("--output-last-message")+1]).write_text(json.dumps(payload), encoding="utf-8")
+        return SimpleNamespace(returncode=0, stdout="")
+    monkeypatch.setattr(subprocess, "run", fixture)
+    assert llm.answer_discussion("Discuss selection", "", provider).answer_zh == "哪个样本？"
