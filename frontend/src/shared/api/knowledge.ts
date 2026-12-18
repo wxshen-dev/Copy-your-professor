@@ -2,7 +2,7 @@ import { request } from "./client";
 import type { ConceptGroup, GraphRelation, GraphRoute, Graph } from "./types";
 
 export const knowledgeApi = {
-  graph: (courseId: number) => request<Graph>(`/courses/${courseId}/graph`),
+  graph: (courseId: number, weeks = false) => request<Graph>(`/courses/${courseId}/graph${weeks ? "?weeks=true" : ""}`),
   createGroup: (
     courseId: number,
     value: { position: number; title: string; subtitle?: string },
