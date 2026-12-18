@@ -10,9 +10,11 @@ def main() -> None:
     with engine.connect() as connection:
         transaction = connection.begin()
         try:
-            course_id = connection.scalar(text("SELECT id FROM course WHERE code='FIX501A' LIMIT 1"))
+            course_id = connection.scalar(text(
+                "SELECT id FROM course WHERE code='TEST-REVIEW' ORDER BY id DESC LIMIT 1"
+            ))
             if course_id is None:
-                raise RuntimeError("Load the labeled reference fixture into cyp_test first")
+                raise RuntimeError("Run backend/tests/study_fixture.py against cyp_test first")
             route_id = connection.scalar(text("SELECT id FROM reasoning_route WHERE course_id=:course ORDER BY position LIMIT 1"), {"course": course_id})
             concept_id = connection.scalar(text("SELECT id FROM knowledge_point WHERE course_id=:course ORDER BY id LIMIT 1"), {"course": course_id})
             question_id = connection.scalar(text("SELECT id FROM practice_question WHERE course_id=:course AND route_id=:route"),

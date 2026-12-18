@@ -27,7 +27,7 @@ def fixture(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=b"Reliability means consistent results.\n\nValidity means measuring the intended construct.")
     path = request.url.path
     if path == "/api/v1/courses":
-        return httpx.Response(200, json=[{"id": 501, "name": "TEST FIXTURE — Research Methods", "course_code": "FIX501"}])
+        return httpx.Response(200, json=[{"id": 501, "name": "TEST FIXTURE — Research Methods", "course_code": "TEST-CANVAS"}])
     if path == "/api/v1/courses/501/modules":
         return httpx.Response(200, json=[
             {"id": 1, "name": "Week 1 · Readings", "position": 1, "items": [{"id": 10, "position": 1, "type": "File", "content_id": 100, "title": "Reliability reading", "html_url": "https://canvas.test/courses/501/files/100"}, {"id": 11, "position": 2, "type": "Page", "page_url": "course-overview", "title": "Course overview", "html_url": "https://canvas.test/courses/501/pages/course-overview"}]},

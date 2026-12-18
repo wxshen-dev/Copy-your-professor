@@ -1,13 +1,10 @@
 """Phase 3 graph persistence and bounded-query checks on PostgreSQL."""
 
-import json
-from pathlib import Path
-
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 
 from app.persistence.models import KnowledgePoint, EvidenceRecord, ProfessorSignal
+from study_fixture import LESSON, seed_lesson
 from test_phase1 import client, database  # noqa: F401 — shared isolated PostgreSQL fixtures
 
 
@@ -141,15 +138,23 @@ def test_graph_query_count_stays_fixed_at_10_and_100_nodes(client: TestClient, d
         event.remove(engine, "before_cursor_execute", count)
 
 
-def test_reference_fixture_is_complete_and_explicitly_unverified() -> None:
-    path = Path(__file__).resolve().parents[2] / "qa" / "fixtures" / "ist501a_map.json"
-    if not path.is_file():
-        pytest.skip("Private course reference fixture is not included in this checkout")
-    fixture = json.loads(path.read_text(encoding="utf-8"))
-    assert (len(fixture["nodes"]), len(fixture["edges"]), len(fixture["groups"]), len(fixture["routes"])) == (53, 79, 6, 7)
-    assert fixture["verification"] == "unverified"
-    assert all(node["assessment_scope"] == "unknown" for node in fixture["nodes"])
-    assert all(node["prototype_explanation"]["core"] and node["prototype_explanation"]["parts"] for node in fixture["nodes"])
+def test_reference_lesson_is_complete_and_unverified(client, database, monkeypatch, tmp_path):
+    monkeypatch.setattr("app.services.materials.DATA_ROOT", tmp_path)
+    _, sessions = database
+    with sessions.begin() as db:
+        cid = seed_lesson(db)
+    graph = client.get(f"/courses/{cid}/graph").json()
+    assert len(graph["groups"]) == 2
+    assert len(graph["relations"]) == len(LESSON) - 1
+    assert len(graph["routes"]) == 1
+    nodes = {n["id"]: n for n in graph["nodes"]}
+    assert len(nodes) == len(LESSON)
+    steps = graph["routes"][0]["steps"]
+    assert [nodes[s["concept_id"]]["title"] for s in steps] == [row[0] for row in LESSON]
+    assert all(n["assessment_scope"] == "unknown" and n["provenance"] == "reference_fixture"
+               and n["signal"]["verification"] == "unverified" for n in nodes.values())
+    detail = client.get(f"/courses/{cid}/concepts/{steps[0]['concept_id']}").json()
+    assert detail["explanation_parts"][0]["what"] == LESSON[0][1]
 
 
 def test_saved_reviews_keep_lesson_identity_separate_from_course_and_edges(client: TestClient, database) -> None:

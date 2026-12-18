@@ -3,8 +3,7 @@ const { chromium } = require("../frontend/node_modules/playwright-core");
 const { mkdir } = require("node:fs/promises");
 const path = require("node:path");
 
-const base = "http://127.0.0.1:5173";
-const api = "http://127.0.0.1:8000";
+const { base, api, openFixture, json, seedPlan } = require("./study_fixture.cjs");
 const routes = [
   ["today", "/", "Today"], ["courses", "/courses", "Courses"],
   ["materials", "/materials", "Materials"],
@@ -14,43 +13,8 @@ const routes = [
   ["practice", "/practice", "Practice"], ["settings", "/settings", "Settings"],
 ];
 
-async function fixtureCourse(request) {
-  let offset = 0;
-  for (;;) {
-    const response = await request.get(`${api}/courses?limit=100&offset=${offset}`);
-    if (!response.ok()) throw new Error(`Course listing: ${response.status()}`);
-    const data = await response.json();
-    const found = data.items.find((item) => item.code === "FIX501A");
-    if (found) return found;
-    offset += data.items.length;
-    if (offset >= data.total || !data.items.length) break;
-  }
-  throw new Error("Run qa/load_reference_fixture.py against cyp_test first");
-}
-
-async function json(response, label) {
-  if (!response.ok()) throw new Error(`${label}: ${response.status()} ${await response.text()}`);
-  return response.json();
-}
-
 async function seedWorkflow(request, course) {
-  const exams = await json(await request.get(`${api}/courses/${course.id}/assessments`), "exams");
-  let exam = exams.items.find((item) => item.title === "QA REFERENCE — exam rules to verify");
-  if (!exam) exam = await json(await request.post(`${api}/courses/${course.id}/assessments`, {
-    data: { title: "QA REFERENCE — exam rules to verify", format_note: "Fixture only; verify real rules", rules_source: "QA fixture, unverified" },
-  }), "create exam");
-  const graph = await json(await request.get(`${api}/courses/${course.id}/graph`), "graph");
-  const topics = await json(await request.get(`${api}/assessments/${exam.id}/topics?limit=100`), "exam topics");
-  for (const concept of graph.nodes.slice(0, 3)) {
-    const existing = topics.items.find((item) => item.concept_id === concept.id);
-    if (existing?.scope === "in" && existing?.importance === "high") continue;
-    await json(await request.patch(`${api}/assessments/${exam.id}/topics/${concept.id}`, {
-      data: { scope: "in", importance: "high", reason: "QA fixture selection; real scope unverified", source_passage_id: concept.source_passage_id },
-    }), "scope fixture");
-  }
-  const currentPlan = await json(await request.get(`${api}/assessments/${exam.id}/plan`), "plan");
-  if (!currentPlan) await json(await request.post(`${api}/assessments/${exam.id}/plan`, { data: { budget_minutes: 60 } }), "create plan");
-
+  await seedPlan(request, course);
   const routes = await json(await request.get(`${api}/courses/${course.id}/practice-routes`), "practice routes");
   const first = routes.find((item) => item.question_id) ?? routes[0];
   if (first && !first.question_id) await json(await request.post(`${api}/courses/${course.id}/questions/generate`, {
@@ -77,9 +41,11 @@ async function main() {
     const page = await browser.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    const course = await fixtureCourse(page.request);
+    const course = await openFixture(page);
+    page.on("request", (r) => {
+      if (new URL(r.url()).pathname.startsWith("/reference/")) errors.push("Requested a private reference file");
+    });
     await seedWorkflow(page.request, course);
-    await page.addInitScript((id) => localStorage.setItem("cyp_course_id", String(id)), course.id);
     for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
       await page.setViewportSize({ width, height });
       for (const [name, route] of routes) {
@@ -90,7 +56,10 @@ async function main() {
         const content = await page.locator("main").innerText();
         if (!content.trim()) throw new Error(`${name}: empty main`);
         if (name === "knowledge" && !content.includes("Knowledge")) throw new Error("Knowledge page failed to render");
-        if (name === "materials" && !content.includes("REFERENCE FIXTURE")) throw new Error("Reference material missing");
+        if (name === "materials") {
+          await page.getByRole("button", { name: "All materials" }).click();
+          await page.getByText("TEST FIXTURE — Survey notes", { exact: true }).first().waitFor();
+        }
         await page.screenshot({ path: path.join(output, `${name}_${width}.png`), fullPage: true });
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         if (overflow > 1) throw new Error(`${name}: horizontal overflow ${overflow}px at ${width}`);
@@ -109,17 +78,20 @@ async function main() {
     await page.keyboard.press("Enter");
     await page.waitForURL(/\/materials$/);
     await page.goto(`${base}/knowledge`, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Show all" }).click();
+    await page.locator(".graph-node").first().waitFor();
+    if (await page.getByRole("tab", { name: "Reference" }).count() || await page.locator("iframe").count())
+      throw new Error("Private reference view exposed");
     await page.screenshot({ path: path.join(output, "knowledge_full_map_1440.png"), fullPage: true });
-    await page.getByRole("combobox", { name: "Filter by evidence level" }).selectOption("E3");
-    await page.screenshot({ path: path.join(output, "knowledge_e3_1440.png"), fullPage: true });
-    await page.getByRole("combobox", { name: "Filter by evidence level" }).selectOption("All");
     const outline = page.getByRole("tab", { name: "Outline" });
     await outline.focus();
     await page.keyboard.press("Enter");
     if (await outline.getAttribute("aria-selected") !== "true") throw new Error("Knowledge Outline tab did not respond to Enter");
     await page.screenshot({ path: path.join(output, "knowledge_outline_1440.png"), fullPage: true });
+    await page.getByRole("combobox", { name: "Filter by evidence level" }).selectOption("E3");
+    await page.screenshot({ path: path.join(output, "knowledge_e3_1440.png"), fullPage: true });
+    await page.getByRole("combobox", { name: "Filter by evidence level" }).selectOption("All");
     await page.goto(`${base}/live`, { waitUntil: "networkidle" });
+    await page.getByRole("combobox", { name: "Saved sessions" }).selectOption({ index: 1 });
     const focus = page.getByRole("button", { name: "Focus mode" });
     await focus.focus();
     await page.keyboard.press("Enter");
