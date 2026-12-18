@@ -41,7 +41,8 @@ import "./weekly-map.css";
 import { useMapScreen } from "./useMapScreen";
 import { Minimize } from "lucide-react";
 
-type View = "map" | "outline" | "reference";
+const views = ["map", "outline"] as const;
+type View = (typeof views)[number];
 
 export function KnowledgeGraphPage({ course }: { course: Course | null }) {
   const { t, language, change, saving, error: languageError } = useLanguage();
@@ -66,9 +67,6 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
   const hasReference = graph?.nodes.some(
     (node) => node.provenance === "reference_fixture",
   );
-  const views: View[] = hasReference
-    ? ["map", "outline", "reference"]
-    : ["map", "outline"];
   const [view, setView] = useState<View>("map");
   const [routeId, setRouteId] = useState<number | null>(null);
   const [routeStep, setRouteStep] = useState(0);
@@ -242,7 +240,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
       trace: number | null;
     }[]
   >([]);
-  const scopedView = !!graph?.weeks?.length && view !== "reference" && !focused;
+  const scopedView = !!graph?.weeks?.length && !focused;
   const weekly = scopedView && light && view === "map";
   const scoped = useMemo(
     () => (scopedView ? scopeFor(graph, day) : graph),
@@ -724,11 +722,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                         ) : (
                           <ListTree size={16} />
                         )}
-                        {item === "map"
-                          ? t("Map", "全图")
-                          : item === "outline"
-                            ? t("Outline", "大纲")
-                            : t("Reference", "原始参考")}
+                        {item === "map" ? t("Map", "全图") : t("Outline", "大纲")}
                       </button>
                     ))}
                     {route && (
@@ -753,7 +747,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                       </button>
                     )}
                   </div>
-                  {!focused && (!anchor || weekly) && view !== "reference" && (
+                  {!focused && (!anchor || weekly) && (
                     <div className="graph-tools">
                       <Search size={16} aria-hidden />
                       <input
@@ -890,27 +884,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                     </button>
                   )}
                 </div>
-                {view === "reference" && hasReference && (
-                  <div className="graph-original-reference">
-                    <p>
-                      {t(
-                        "Supplied IST501A reference map · original interactions. Lecture and assessment claims inside remain unverified.",
-                        "原始 IST501A 参考地图。课堂和考核陈述未经核实。",
-                      )}
-                    </p>
-                    <iframe
-                      title={t(
-                        "Original IST501A knowledge map",
-                        "原始 IST501A 知识地图",
-                      )}
-                      src="/reference/IST501A_Final_Concept_Map_v4.html"
-                      sandbox="allow-scripts"
-                      referrerPolicy="no-referrer"
-                    />
-                  </div>
-                )}
                 <div
-                  hidden={view === "reference" && hasReference}
                   className={`knowledge-workspace ${overview ? "map-overview" : ""}`}
                 >
                   <section className="panel graph-main">

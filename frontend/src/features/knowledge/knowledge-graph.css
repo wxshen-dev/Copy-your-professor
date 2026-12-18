@@ -55,9 +55,6 @@
 .graph-outline button span { display:flex; min-width:0; flex-direction:column; font-size:12px; }
 .graph-outline button b { flex:none; }
 .graph-outline button small { margin-top:3px; color:var(--muted); font-size:11px; }
-.graph-original-reference { min-width:0; }
-.graph-original-reference > p { margin:0 0 10px; color:var(--muted); font-size:12px; }
-.graph-original-reference iframe { display:block; width:100%; height:650px; border:1px solid var(--border); border-radius:6px; background:#f6f7f9; }
 .graph-inspector { padding:0; }
 .graph-inspector-body { padding:17px; }
 .graph-inspector-body h2 { margin:8px 0; font-size:20px; line-height:1.2; }

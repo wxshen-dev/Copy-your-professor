@@ -228,7 +228,7 @@ export function Courses({
                   maxLength={40}
                   value={code}
                   onChange={(event) => setCode(event.target.value)}
-                  placeholder="IST501A"
+                  placeholder="BIO 101"
                 />
               </label>
               <label>
