@@ -1,5 +1,10 @@
 import { WeeklyDetail } from "./WeeklyDetail";
-import { countReviewWeeks, QuestionPicker, scopeFor } from "./WeekScope";
+import {
+  countReviewWeeks,
+  primaryScope,
+  QuestionPicker,
+  scopeFor,
+} from "./WeekScope";
 import type { DisplayLanguage } from "../../shared/api";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { useMapText } from "../../shared/ui/MapLanguage";
@@ -48,11 +53,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
   const { t, language, change, saving, error: languageError } = useLanguage();
   const { label, pair, texts, refresh } = useMapText();
   function nameOf(group: ConceptGroup | undefined) {
-    return (
-      label(group?.title, true)
-        .replace(/^[①-⑳\d\s.]+/, "")
-        .trim() || t("Course concepts", "课程概念")
-    );
+    return label(group?.title, true).trim() || t("Course concepts", "课程概念");
   }
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -140,7 +141,8 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
               ? current
               : (value.routes[0]?.id ?? null),
         );
-        if (requestedRouteId) setFocused(true);
+        if (requestedRouteId)
+          setFocused(value.routes.some((r) => r.id === requestedRouteId));
         if (
           requestedGroupId &&
           value.groups.some((group) => group.id === requestedGroupId)
@@ -231,7 +233,9 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
     (level === "All" ||
       evidenceFor(node) === level ||
       node.assessment_scope === level);
-  const [day, setDay] = useState("");
+  const [chosenDay, setDay] = useState("");
+  const primary = primaryScope(graph);
+  const day = chosenDay || primary;
   const history = useRef<
     {
       day: string;
@@ -722,7 +726,9 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                         ) : (
                           <ListTree size={16} />
                         )}
-                        {item === "map" ? t("Map", "全图") : t("Outline", "大纲")}
+                        {item === "map"
+                          ? t("Map", "全图")
+                          : t("Outline", "大纲")}
                       </button>
                     ))}
                     {route && (
@@ -908,6 +914,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                           weekly && scoped
                             ? {
                                 weeks: graph.weeks!,
+                                primary,
                                 reviewCount: countReviewWeeks(graph),
                                 day,
                                 choose: switchWeek,

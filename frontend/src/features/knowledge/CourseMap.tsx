@@ -86,7 +86,7 @@ function terrain(regions: ReturnType<typeof atlasLayout>["regions"]) {
     return (
       <g
         key={r.index}
-        className={"land tone-" + (r.index % 7)}
+        className={"land tone-" + (r.index % symbols.length)}
         transform={
           "translate(" + (r.x + r.w / 2) + " " + (r.y + r.h / 2 + 12) + ")"
         }
@@ -269,12 +269,7 @@ export function CourseMap({
     for (const p of points.slice(0, 2)) hubs.add(p.node.id);
     for (const p of points.slice(0, count)) major.add(p.node.id);
   }
-  // Keep the term in the atlas. The full citation stays in search, focus and the outline.
-  const captionFor = (n: GraphNode) =>
-    label(n.title, true)
-      .replace(/\s+\([^()]*\b(?:19|20)\d{2}[a-z]?\)$/i, "")
-      .replace(/: [^:]*→.*/, "")
-      .trim() || label(n.title, true);
+  const captionFor = (n: GraphNode) => label(n.title, true);
   const metrics = useMemo(() => {
     const ctx = document.createElement("canvas").getContext("2d")!;
     return new Map(

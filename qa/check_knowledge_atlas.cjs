@@ -8,11 +8,14 @@ const sizes = [
   [390, 844],
   [1920, 911],
 ];
-function fixture(count) {
-  const groups = Array.from({ length: Math.min(count, 7) }, (_, i) => ({
-    id: i + 1,
-    title: i ? "Theme " + i : "A" + "long".repeat(45),
-  }));
+function fixture(count, groupCount = 7) {
+  const groups = Array.from(
+    { length: Math.min(count, groupCount) },
+    (_, i) => ({
+      id: i + 1,
+      title: i ? "Theme " + i : "A" + "long".repeat(45),
+    }),
+  );
   const nodes = Array.from({ length: count }, (_, i) => ({
     id: i + 1,
     group_id: groups[i % groups.length].id,
@@ -62,7 +65,8 @@ async function main() {
     });
     page.setDefaultTimeout(5000);
     let data,
-      mode = "en";
+      mode = "en",
+      paginated = false;
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route(url + "/api/**", (r) => {
@@ -71,7 +75,13 @@ async function main() {
       if (r.request().method() !== "GET") throw Error("Unexpected write");
       if (path === "/settings") return reply({ display_language: mode });
       if (path === "/courses")
-        return reply({ items: [{ id: 1, name: "Atlas test" }], total: 1 });
+        return reply({
+          items: [{ id: 1, name: "Atlas test" }],
+          total: paginated ? 2 : 1,
+        });
+      if (path === "/courses/208")
+        return reply({ id: 208, name: "Motion lab" });
+      if (paginated && !path.startsWith("/courses/208/")) errors.push(path);
       if (path.endsWith("/graph")) return reply(data);
       if (path.endsWith("/map-labels")) return reply({ A: { zh: "主题甲" } });
       if (path.includes("/concepts/"))
@@ -430,6 +440,51 @@ async function main() {
     await page.locator("#map-concept-4.reading").waitFor();
     await page.locator(".week-sheet header button").first().click();
     await page.locator("#map-concept-2.reading").waitFor();
+    // The selected course may be on a later page. Its only map is an imported
+    // lesson, with more columns than the color palette and numeric topic names.
+    paginated = true;
+    mode = "en";
+    await page.evaluate(() =>
+      localStorage.setItem("saidtwice_course_id", "208"),
+    );
+    data = fixture(12, 9);
+    data.groups[0].title = "3D motion";
+    data.groups[1].title = "1984";
+    data.nodes[0].title = "Decay: A → B";
+    data.weeks = [
+      { day: "2031-01-06", ids: data.nodes.slice(0, 10).map((n) => n.id) },
+      { day: "2031-01-08", ids: [11, 12] },
+    ];
+    for (const w of data.weeks)
+      for (const id of w.ids) data.nodes[id - 1].review_scope = w.day;
+    await page.goto(url + "/knowledge?route=999");
+    await page.locator("#map-concept-1").waitFor();
+    assert.equal(await page.locator(".nav-course").innerText(), "Motion lab");
+    const dates = page.locator(".week-nav button[aria-pressed]");
+    assert.deepEqual(await dates.allTextContents(), ["Jan 6", "Jan 8"]);
+    assert.equal(await page.locator(".graph-node").count(), 10);
+    const titles = await page.locator(".atlas-heading em").allTextContents();
+    assert.equal(titles.length, 9);
+    assert.deepEqual(titles.slice(0, 2), ["3D motion", "1984"]);
+    assert.match(
+      await page.locator("#map-concept-1").innerText(),
+      /Decay: A → B/,
+    );
+    await dates.last().click();
+    assert.equal(await page.locator(".graph-node").count(), 2);
+    data.nodes[11].review_scope = "overview";
+    data.weeks[1].ids = [11];
+    await page.reload();
+    await page.locator("#map-concept-12").waitFor();
+    assert.deepEqual(await dates.allTextContents(), [
+      "1-week review",
+      "Jan 6",
+      "Jan 8",
+    ]);
+    assert.equal(await page.locator(".graph-node").count(), 1);
+    console.log(
+      "Off-page course, lessons without base map, same-week meetings and nine groups OK",
+    );
     data = fixture(0);
     await page.goto(url + "/knowledge");
     await page.getByText("No concepts yet").waitFor();

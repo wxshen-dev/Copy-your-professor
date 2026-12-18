@@ -12,6 +12,7 @@ import { useMapText } from "../../shared/ui/MapLanguage";
 
 export type WeekControls = {
   weeks: MapWeek[];
+  primary: string;
   reviewCount: number;
   day: string;
   choose: (day: string) => void;
@@ -20,6 +21,15 @@ export type WeekControls = {
   inspect: (id: number) => void;
   panel: ReactNode;
 };
+
+// Imported lessons may arrive before a course-wide map has been built.
+export function primaryScope(graph: Graph | null) {
+  if (!graph?.weeks?.length || graph.nodes.some((node) => !node.review_scope))
+    return "";
+  return graph.nodes.some((node) => node.review_scope === "overview")
+    ? "overview"
+    : graph.weeks[0].day;
+}
 
 export function scopeFor(graph: Graph | null, day: string) {
   if (!graph) return null;
@@ -42,15 +52,26 @@ export function scopeFor(graph: Graph | null, day: string) {
   };
 }
 
+function weekCount(weeks: MapWeek[]) {
+  // Dates are local calendar days. Count Mondays without a time-zone conversion.
+  return new Set(
+    weeks.map(({ day }) => {
+      const date = new Date(day + "T00:00:00Z");
+      return date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+    }),
+  ).size;
+}
+
 export function countReviewWeeks(graph: Graph | null) {
   const scopes = new Set(graph?.nodes.map((n) => n.review_scope));
   if (!scopes.has("overview")) return 0;
-  return graph?.weeks?.filter((w) => scopes.has(w.day)).length ?? 0;
+  return weekCount(graph?.weeks?.filter((w) => scopes.has(w.day)) ?? []);
 }
 
 export function useWeekName(weeks: MapWeek[], count = 0) {
   const { language, t } = useLanguage();
   const years = new Set(weeks.map((w) => w.day.slice(0, 4))).size;
+  const total = weekCount(weeks);
   const format = new Intl.DateTimeFormat(
     language === "zh" ? "zh-CN" : "en-US",
     {
@@ -67,8 +88,8 @@ export function useWeekName(weeks: MapWeek[], count = 0) {
         ? format.format(new Date(day + "T00:00:00Z"))
         : count
           ? t("Course map", "整课地图")
-          : weeks.length > 1
-            ? t(weeks.length + "-week review", weeks.length + " 周复习")
+          : total > 1
+            ? t(total + "-week review", total + " 周复习")
             : t("Course review", "全课复习");
 }
 
@@ -87,8 +108,7 @@ export function WeekNav({ value }: { value: WeekControls }) {
         nav.firstElementChild!.clientWidth -
         parseFloat(getComputedStyle(nav).columnGap);
       const last = list.lastElementChild as HTMLElement | null;
-      if (room && last)
-        setOverflow(last.offsetLeft + last.offsetWidth > room + 1);
+      setOverflow(!!last && last.offsetLeft + last.offsetWidth > room + 1);
       if (!tab) {
         list.scrollLeft = 0;
         return;
@@ -109,8 +129,11 @@ export function WeekNav({ value }: { value: WeekControls }) {
   }
   return (
     <nav className="week-nav" aria-label={t("Review by week", "按周复习")}>
-      <button aria-pressed={!value.day} onClick={() => value.choose("")}>
-        {name("")}
+      <button
+        aria-pressed={value.day === value.primary}
+        onClick={() => value.choose(value.primary)}
+      >
+        {name(value.primary)}
       </button>
       {overflow && (
         <button
@@ -122,7 +145,7 @@ export function WeekNav({ value }: { value: WeekControls }) {
         </button>
       )}
       <div ref={row}>
-        {value.reviewCount > 0 && (
+        {value.reviewCount > 0 && value.primary !== "overview" && (
           <button
             aria-pressed={value.day === "overview"}
             onClick={() => value.choose("overview")}
@@ -130,17 +153,19 @@ export function WeekNav({ value }: { value: WeekControls }) {
             {name("overview")}
           </button>
         )}
-        {value.weeks.map((w) => (
-          <button
-            key={w.day}
-            className="week-date"
-            title={w.day}
-            aria-pressed={w.day === value.day}
-            onClick={() => value.choose(w.day)}
-          >
-            {name(w.day)}
-          </button>
-        ))}
+        {value.weeks
+          .filter((w) => w.day !== value.primary)
+          .map((w) => (
+            <button
+              key={w.day}
+              className="week-date"
+              title={w.day}
+              aria-pressed={w.day === value.day}
+              onClick={() => value.choose(w.day)}
+            >
+              {name(w.day)}
+            </button>
+          ))}
       </div>
       {overflow && (
         <button
