@@ -1,0 +1,269 @@
+/* Single source for SaidTwice's stationery. Features consume semantic roles;
+   priority marks, interaction state and evidence are independent. */
+@import "@fontsource/caveat/latin-700.css";
+@import "@fontsource/patrick-hand/latin-400.css";
+
+:root {
+  /* Surfaces & readable ink */
+  --success-paper: #e6f2e9;
+  --error-paper: #fbe6df;
+  --paper-veil: #fffef9eb;
+  --rule-faint: #5268860c;
+  --accent-rule: #678fb73d;
+  --ink-rule: #5b789533;
+  --shadow-menu: 0 8px 24px #26395120;
+  --loop: url("./art/loop.svg");
+  --bg: #f4f1e8;
+  --paper: #fffef9;
+  --paper-shade: #fbf8ee;
+  --sidebar: #eeeada;
+  --note: #fff9e3;
+  --folder: #f7e3b1;
+  --folder-tab: #eaca84;
+  --board: #f7faf9;
+  --ink: #223750;
+  --muted: #536176;
+  --ink-light: var(--paper);
+  --border: #d8d5c9;
+  --rule: #bfc9ce;
+  --field-border: #b8b9af;
+  --action: #233e60;
+  --action-hover: #142e4e;
+  --focus: #2b658f;
+  --hover: #faf4e4;
+  --selected: #fff4c8;
+  --success: #146855;
+  --warning: #89470e;
+  --error: #9c3931;
+  --backdrop: #14273f52;
+
+  /* The card face is intentionally independent of review depth. */
+  --map-note: #fffef8;
+  --map-note-edge: #b9b9ac;
+  --exam-ink: #985309;
+  --core-ink: #106756;
+  --highlight-exam: #ffdf70;
+  --highlight-core: #a8ead0;
+  --highlight-active: #ffe486;
+  --stroke-exam: linear-gradient(
+    179deg,
+    transparent 33%,
+    var(--highlight-exam) 38% 80%,
+    transparent 85%
+  );
+  --stroke-core: linear-gradient(
+    179deg,
+    transparent 33%,
+    var(--highlight-core) 38% 80%,
+    transparent 85%
+  );
+  --line-pencil: #d49b28;
+  --ring-ink: #b97413;
+  --pin-core: url("./art/core-pin.svg");
+  --pin-exam: url("./art/exam-pin.svg");
+  --map-link: #608395;
+  --grid-dot: #d3dedc;
+  --fold: linear-gradient(
+    135deg,
+    transparent 18%,
+    #51452a26 34%,
+    #fff2c1 47%,
+    #f9edc7 55%,
+    #bfb5a099 62%,
+    transparent 70%
+  );
+  --pin-scale: 1.68;
+  --lane-blue: #295e9b;
+  --lane-mint: #126b5a;
+  --lane-ochre: #954f1c;
+  --lane-rose: #874664;
+  --lane-violet: #594994;
+  --lane-teal: #146482;
+  --lane-olive: #5b662a;
+  --wash-blue: #bcd6f0;
+  --wash-mint: #a8dfce;
+  --wash-ochre: #f5cb91;
+  --wash-rose: #e9bfd4;
+  --wash-violet: #ccc9ed;
+  --wash-teal: #b1dae6;
+  --wash-olive: #d4e1ae;
+
+  /* Typography. Keep long text, times and all Chinese copy in the UI face. */
+  --font-cn:
+    "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  --font-ui:
+    Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial,
+    var(--font-cn);
+  --font-display: "Caveat", var(--font-ui);
+  --font-hand: "Patrick Hand", var(--font-ui);
+  --type-brand: 700 29px/21px var(--font-display);
+  --type-page: 700 45px/35px var(--font-display);
+  --type-section: 400 22px/1.18 var(--font-hand);
+  --type-detail: 700 32px/1.15 var(--font-display);
+  --type-label: 400 19px/1.12 var(--font-hand);
+  --type-lane: 700 22px/22px var(--font-display);
+  --type-caption: 12px;
+  --type-control: 13px;
+  --type-body: 14px;
+  --leading: 1.55;
+  --tracking-page: -1.45px;
+
+  /* Geometry and elevation, independent of the feature grids. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --control-height: 36px;
+  --form-width: 900px;
+  --nav-height: 0px;
+  --corner-control: 4px 6px 4px 5px / 6px 4px 5px 4px;
+  --corner-page: 4px 7px 5px 6px / 7px 4px 6px 4px;
+  --corner-note: 3px 5px 8px 3px / 4px 2px 7px 3px;
+  --shadow-paper:
+    0 1px 1px #55472414, 1px 4px 6px -4px #3e352b54, 0 7px 25px -17px #30291f3d;
+  --shadow-note:
+    0 1px 1px #39332a24, 1px 3px 4px -2px #20332e3b, 2px 7px 8px -6px #272d323d;
+  --shadow-lift:
+    0 1px 1px #463f2922, 1px 4px 5px -2px #283e4759, 4px 9px 10px -6px #24394649;
+  --shadow-sheet:
+    2px 2px 0 var(--paper), 3px 3px 0 #bac2bf, 5px 5px 0 var(--paper-shade),
+    6px 6px 0 #b6bdb7, 0 9px 26px #273c512c;
+  --shadow-modal:
+    2px 2px 0 var(--paper-shade), 3px 3px #b6bdb3, 0 20px 52px #192b4052;
+  --shadow-pin: drop-shadow(1px 1.5px 0.85px #30271e4a);
+  --grain: url("./art/grain.svg");
+  --ruling: repeating-linear-gradient(transparent 0 21px, #719cc427 21px 22px);
+  --margin: linear-gradient(
+    90deg,
+    transparent 0 18px,
+    #cc666849 18px 19px,
+    transparent 19px
+  );
+  --holes: radial-gradient(
+      ellipse 5px 5.6px at 9px 20px,
+      #8b897f 12%,
+      #afaea3 58%,
+      #86897c 72%,
+      #e4dfcf 76%,
+      #fffef9 88%,
+      transparent 98%
+    )
+    0 0 / 17px 66px repeat-y;
+  --tape:
+    repeating-linear-gradient(128deg, #b77a1729 0 1.5px, transparent 1.5px 6px),
+    repeating-linear-gradient(70deg, #fffefa3d 0 1px, transparent 1px 6px),
+    #fada82be;
+  --torn-edge: polygon(
+    1% 0,
+    99% 2%,
+    98% 14%,
+    100% 23%,
+    98.5% 39%,
+    100% 48%,
+    98% 63%,
+    99.5% 75%,
+    98% 89%,
+    100% 100%,
+    0 98%,
+    1.3% 87%,
+    0 72%,
+    1.5% 60%,
+    0 46%,
+    1.4% 32%,
+    0 16%
+  );
+  --swipe: polygon(
+    1% 13%,
+    7% 10%,
+    11% 13%,
+    29% 7%,
+    46% 9%,
+    61% 4%,
+    88% 7%,
+    98% 1%,
+    100% 16%,
+    99% 23%,
+    99.7% 36%,
+    99% 69%,
+    100% 88%,
+    92% 86%,
+    80% 91%,
+    77% 89%,
+    66% 94%,
+    52% 92%,
+    36% 98%,
+    32% 95%,
+    16% 98%,
+    1% 95%,
+    0 82%,
+    0.8% 61%,
+    0% 35%
+  );
+  --clip: url("./art/clip.svg");
+  --motion-map-flow: 6s;
+  --motion-map-camera: 360ms;
+  --motion-feedback: 140ms;
+  --motion-content: 210ms;
+  --motion-navigation: 270ms;
+  --motion-exit: 150ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0.2, 1);
+  --motion-enter: cubic-bezier(0.18, 0.76, 0.24, 1);
+  --motion-leave: cubic-bezier(0.4, 0, 0.8, 0.5);
+  --motion-step: 6px;
+  --motion-slide: 12px;
+  --motion-sheet: 24px;
+  --motion-pen: 460ms;
+  --motion-draw: 700ms;
+}
+
+:root:lang(zh) {
+  --type-section: 600 17px/1.45 var(--font-cn);
+  --type-page: 600 29px/35px var(--font-cn);
+  --type-detail: 600 23px/1.4 var(--font-cn);
+  --type-label: 500 15px/22px var(--font-cn);
+  --type-lane: 600 15px/21px var(--font-cn);
+  --tracking-page: 0;
+}
+@media (max-width: 550px) {
+  :root:lang(en) {
+    --type-page: 700 37px/35px var(--font-display);
+  }
+}
+
+/* Dark overview uses the same role names with a palette scoped to that surface. */
+.atlas-surface:not(.daylight),
+.concept-focus:not(.daylight) {
+  --map-link: #92b9c5;
+  --ocean: #0c1627;
+  --ocean-ink: #f2f7ff;
+  --ocean-sub: #aec1d7;
+  --ocean-line: #273749;
+  --exam: #ffba3d;
+  --exam-ink: #ffda80;
+  --reading: #a6b6ce;
+  --stream: #e4fbff;
+  --grid: #243041;
+  --swatch0: #94adff;
+  --swatch1: #41dbc0;
+  --swatch2: #ff967e;
+  --swatch3: #ffcd79;
+  --swatch4: #78cef6;
+  --swatch5: #c4a1ff;
+  --swatch6: #b2e394;
+  --review-exam: #ffc158;
+  --review-core: #54dfbf;
+}
+.atlas-surface.has-evidence:not(.daylight) {
+  --swatch3: #fba1c1;
+}
+.map-screen:has(.map-overview):not(.light-stage) {
+  --night-toolbar: #101b2d;
+  --night-rule: #29384b;
+  --night-text: #b8c8df;
+  --night-active: #60dfc4;
+  --night-field: #18273c;
+  --night-frame: #34425a;
+  --night-input: #ecf4ff;
+}
