@@ -6,7 +6,7 @@ from app.core.config import settings
 
 
 def main() -> None:
-    assert settings.test_database_url and settings.test_database_url.endswith("/cyp_test")
+    assert settings.test_database_url and settings.test_database_url.endswith("/saidtwice_test")
     engine = create_engine(settings.test_database_url)
     with engine.connect() as connection:
         transaction = connection.begin()

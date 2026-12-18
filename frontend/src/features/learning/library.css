@@ -554,11 +554,11 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .material-inspector.reading-mode {
-    animation: cyp-fade var(--motion-navigation) var(--motion-ease);
+    animation: saidtwice-fade var(--motion-navigation) var(--motion-ease);
   }
   @media (max-width: 1319px) {
     .directory-pane:not(.in-group) {
-      animation: cyp-fade var(--motion-content) var(--motion-ease);
+      animation: saidtwice-fade var(--motion-content) var(--motion-ease);
     }
   }
 }

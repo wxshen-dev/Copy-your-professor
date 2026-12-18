@@ -33,7 +33,7 @@ async function main() {
       const response = await page.request.patch(`${base}/assessments/${exam.id}/topics/${point.id}`, { data: { scope: "in", importance: "high", reason: "User-set QA fixture" } });
       if (!response.ok()) throw new Error(`Topic: ${response.status()} ${await response.text()}`);
     }
-    await page.addInitScript((id) => { if (!localStorage.getItem("cyp_course_id")) localStorage.setItem("cyp_course_id", String(id)); }, course.id);
+    await page.addInitScript((id) => { if (!localStorage.getItem("saidtwice_course_id")) localStorage.setItem("saidtwice_course_id", String(id)); }, course.id);
     await page.goto(`http://127.0.0.1:5173/exam?assessment=${exam.id}`);
     const panel = page.getByRole("region", { name: "Mock exam" });
     await panel.getByRole("button", { name: "Start mock exam" }).click();

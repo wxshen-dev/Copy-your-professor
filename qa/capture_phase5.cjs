@@ -3,9 +3,9 @@ const { chromium } = require("../frontend/node_modules/playwright-core");
 const { mkdir } = require("node:fs/promises");
 const path = require("node:path");
 
-const courseId = Number(process.env.CYP_QA_COURSE_ID);
+const courseId = Number(process.env.SAIDTWICE_QA_COURSE_ID);
 if (!Number.isInteger(courseId) || courseId < 1) {
-  throw new Error("Set CYP_QA_COURSE_ID to the isolated fixture course ID");
+  throw new Error("Set SAIDTWICE_QA_COURSE_ID to the isolated fixture course ID");
 }
 
 async function main() {
@@ -16,7 +16,7 @@ async function main() {
     headless: true,
   });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await context.addInitScript((id) => localStorage.setItem("cyp_course_id", String(id)), courseId);
+  await context.addInitScript((id) => localStorage.setItem("saidtwice_course_id", String(id)), courseId);
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));

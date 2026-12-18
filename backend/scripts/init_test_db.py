@@ -12,12 +12,12 @@ from app.core.config import settings
 
 def main() -> None:
     test_url = settings.test_database_url
-    if not test_url or not test_url.endswith("/cyp_test"):
-        raise SystemExit("TEST_DATABASE_URL must target the isolated cyp_test database")
+    if not test_url or not test_url.endswith("/saidtwice_test"):
+        raise SystemExit("TEST_DATABASE_URL must target the isolated saidtwice_test database")
     admin = create_engine(settings.database_url, isolation_level="AUTOCOMMIT")
     with admin.connect() as connection:
-        if not connection.execute(text("SELECT 1 FROM pg_database WHERE datname = 'cyp_test'")).first():
-            connection.execute(text("CREATE DATABASE cyp_test"))
+        if not connection.execute(text("SELECT 1 FROM pg_database WHERE datname = 'saidtwice_test'")).first():
+            connection.execute(text("CREATE DATABASE saidtwice_test"))
     admin.dispose()
     env = os.environ.copy()
     env["DATABASE_URL"] = test_url
@@ -27,7 +27,7 @@ def main() -> None:
         env=env,
         check=True,
     )
-    print("Isolated cyp_test database is ready and migrated")
+    print("Isolated saidtwice_test database is ready and migrated")
 
 
 if __name__ == "__main__":

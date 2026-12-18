@@ -24,7 +24,7 @@ from app.api.mock_exam import router as mock_exam_router
 
 
 app = FastAPI(
-    title="CourseLens",
+    title="SaidTwice",
     description="AI study assistant for organizing course materials, tracking weekly work and reviewing course evidence.",
     version="0.1.0",
 )

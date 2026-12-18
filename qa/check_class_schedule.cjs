@@ -168,7 +168,7 @@ async function main() {
     for (const id of [1, 2, 3]) {
       if (id !== 1) {
         await page.evaluate(
-          (id) => localStorage.setItem("cyp_course_id", String(id)),
+          (id) => localStorage.setItem("saidtwice_course_id", String(id)),
           id,
         );
         await page.reload();

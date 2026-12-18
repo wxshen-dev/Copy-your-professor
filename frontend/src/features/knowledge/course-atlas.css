@@ -128,7 +128,7 @@
  .route-sequence .next-stop span{animation:station calc(var(--motion-map-flow)/3) ease-in-out infinite}
  .paused .atlas-flow,.paused .next-stop span{animation-play-state:paused;opacity:0}
  .graph-node,.wire,.atlas-name,.atlas-heading,.course-atlas,.atlas-surface,.focus-links button,.route-node{transition:opacity var(--motion-content) var(--motion-ease),background-color var(--motion-content) var(--motion-ease),color var(--motion-content) var(--motion-ease)}
- .atlas-surface,.atlas-name,.atlas-geometry,.course-evidence{animation:cyp-fade var(--motion-navigation) var(--motion-ease)}
+ .atlas-surface,.atlas-name,.atlas-geometry,.course-evidence{animation:saidtwice-fade var(--motion-navigation) var(--motion-ease)}
 }
 @media(prefers-reduced-motion:reduce){.graph-main .atlas-footer .toggle-flow{display:none}}
 
@@ -158,7 +158,7 @@ body:has(.map-screen){overflow:hidden}
 .atlas-footer .zoom-tools button.screen-toggle{margin-left:5px;border:1px solid var(--ocean-line)}
 .atlas-key{padding:6px 14px;border-bottom:1px solid var(--ocean-line);min-height:44px;overflow:auto;flex-wrap:nowrap;max-width:100%}
 @media(prefers-reduced-motion:no-preference){
- .knowledge-stage.map-screen .course-atlas,.graph-inspector-body{animation:cyp-fade var(--motion-navigation) var(--motion-ease)}
+ .knowledge-stage.map-screen .course-atlas,.graph-inspector-body{animation:saidtwice-fade var(--motion-navigation) var(--motion-ease)}
 }
 
 .atlas-footer>.zoom-tools{flex-shrink:0}

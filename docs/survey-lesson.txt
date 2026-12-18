@@ -1,0 +1,28 @@
+STAT 201 — Research Methods
+Fictional course notes for trying SaidTwice
+
+October 5 — Who gets into the sample?
+
+The campus library wants to know whether students want longer hours.
+We stopped 100 students at the library entrance. Eighty said yes.
+
+Professor: “On the exam, be ready to calculate a sample proportion.”
+A student divides 80 by 100 and writes, “80% of all students want longer hours.”
+Professor: “The math is right. Who did the survey miss?”
+
+Our target population is all enrolled students. Students who never visit
+the library had no chance to respond. Visitors might want longer hours
+more than nonvisitors do. The survey tells us about the respondents.
+
+October 12 — Would more answers fix it?
+
+A student suggests asking 1,000 people at the same entrance.
+Professor: “Who did the survey miss?”
+
+More responses can reduce random error. They cannot bring nonvisitors
+into the sample. That is the problem of selection bias. To reach the
+whole campus we could draw a random sample from the enrollment list,
+then consider who actually responds.
+
+Reading note: Weighting adjusts how much each response contributes.
+What weight could we give a group with no responses at all?

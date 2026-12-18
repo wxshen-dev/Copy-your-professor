@@ -2,15 +2,16 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: copy_your_professor
-      POSTGRES_USER: cyp
-      POSTGRES_PASSWORD: ${CYP_DB_PASSWORD}
+      # Fall back to the original credentials for existing .env files and volumes.
+      POSTGRES_DB: ${SAIDTWICE_DB_NAME:-copy_your_professor}
+      POSTGRES_USER: ${SAIDTWICE_DB_USER:-cyp}
+      POSTGRES_PASSWORD: ${SAIDTWICE_DB_PASSWORD:-${CYP_DB_PASSWORD:-}}
     ports:
       - "127.0.0.1:55432:5432"
     volumes:
       - cyp_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cyp -d copy_your_professor"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 3s
       retries: 10

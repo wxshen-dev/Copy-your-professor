@@ -97,14 +97,17 @@ export function MaterialsPage({ course }: { course: Course | null }) {
 function Library({ course }: { course: Course }) {
   const { t } = useLanguage();
 
-  const viewKey = "cyp-library-view-" + course.id;
+  const viewKey = "saidtwice-library-view-" + course.id;
   const [params, setParams] = useSearchParams();
   const requested = Number(params.get("material")) || null;
   const anchor = Number(params.get("passage")) || null;
   const [panel, setPanel] = useState<CategoryPanel | "filters" | null>(null);
   const [page, setPage] = useState<LibraryPage | null>(null);
   const [query, setQuery] = useState<LibraryQuery>(() => {
-    const view = params.get("view") ?? sessionStorage.getItem(viewKey);
+    const view =
+      params.get("view") ??
+      sessionStorage.getItem(viewKey) ??
+      sessionStorage.getItem("cyp-library-view-" + course.id);
     if (view === "work" || view === "week")
       return { ...initial, view, sort: "due" };
     // Old source-directory links and saved views now open the full inventory.

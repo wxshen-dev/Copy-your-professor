@@ -18,7 +18,7 @@ def clear_test_data(connection) -> None:
 
 @pytest.fixture
 def database() -> Generator[tuple[object, sessionmaker], None, None]:
-    assert settings.test_database_url and settings.test_database_url.endswith(("/cyp_test", "/cyp_test_speaker"))
+    assert settings.test_database_url and settings.test_database_url.endswith(("/saidtwice_test", "/saidtwice_test_speaker"))
     engine = create_engine(settings.test_database_url)
     with engine.begin() as connection:
         clear_test_data(connection)

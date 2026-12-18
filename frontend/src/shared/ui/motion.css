@@ -14,22 +14,22 @@
   --motion-sheet: 24px;
 }
 
-@keyframes cyp-fade {
+@keyframes saidtwice-fade {
   from { opacity: 0; }
 }
-@keyframes cyp-rise {
+@keyframes saidtwice-rise {
   from { opacity: 0; translate: 0 var(--motion-step); }
 }
-@keyframes cyp-slide {
+@keyframes saidtwice-slide {
   from { opacity: 0; translate: var(--motion-slide) 0; }
 }
-@keyframes cyp-open {
+@keyframes saidtwice-open {
   from { opacity: 0; translate: 0 var(--motion-distance, var(--motion-slide)); }
 }
-@keyframes cyp-close {
+@keyframes saidtwice-close {
   to { opacity: 0; translate: 0 var(--motion-distance, var(--motion-slide)); }
 }
-@keyframes cyp-out {
+@keyframes saidtwice-out {
   to { opacity: 0; }
 }
 
@@ -43,31 +43,31 @@
 
   /* Keep the shell and keyboard focus still during navigation. */
   .content {
-    animation: cyp-fade var(--motion-navigation) var(--motion-ease);
+    animation: saidtwice-fade var(--motion-navigation) var(--motion-ease);
   }
   .page-heading, .motion-rise, .canvas-preview, .check-result,
   .empty-state, .notice, .learning-notice, .form-error, .error-banner,
   .practice-rubric, .exam-topic-editor, .live-answer,
   .live-review, .live-segment, .graph-learning-fields form, .candidate-form {
-    animation: cyp-rise var(--motion-content) var(--motion-enter);
+    animation: saidtwice-rise var(--motion-content) var(--motion-enter);
   }
   .motion-slide, aside.material-inspector, .graph-inspector-body, .lens-inspector-body,
   .practice-prompt, .mock-exam-question, .citation-list {
-    animation: cyp-slide var(--motion-content) var(--motion-enter);
+    animation: saidtwice-slide var(--motion-content) var(--motion-enter);
   }
   #course-navigation:popover-open, .motion-fade, .course-grid, .library-empty, .passage-list,
   .graph-outline, .graph-viewport, .route-sequence, .study-explanations, .study-source-block,
   .exam-table-wrap, .practice-empty,
   .exam-plan-items, .mock-exam-workspace, .lens-table-wrap, .candidate-list,
   .live-history, .attachment-row .link-button, .panel:only-child {
-    animation: cyp-fade var(--motion-content) var(--motion-ease);
+    animation: saidtwice-fade var(--motion-content) var(--motion-ease);
   }
 
   .library-loading {
-    animation: cyp-fade var(--motion-feedback) var(--motion-ease) var(--motion-feedback) backwards;
+    animation: saidtwice-fade var(--motion-feedback) var(--motion-ease) var(--motion-feedback) backwards;
   }
   details[open] > :not(summary) {
-    animation: cyp-rise var(--motion-content) var(--motion-enter);
+    animation: saidtwice-rise var(--motion-content) var(--motion-enter);
   }
   @supports selector(details::details-content) {
     details::details-content {
@@ -80,15 +80,15 @@
 
   dialog.library-dialog { --motion-distance: var(--motion-sheet); }
   dialog[open], .dialog-backdrop > .dialog {
-    animation: cyp-open var(--motion-navigation) var(--motion-enter);
+    animation: saidtwice-open var(--motion-navigation) var(--motion-enter);
   }
   dialog[open]::backdrop, .dialog-backdrop {
-    animation: cyp-fade var(--motion-content) var(--motion-ease);
+    animation: saidtwice-fade var(--motion-content) var(--motion-ease);
   }
   dialog[open][data-closing], .dialog-backdrop[data-closing] > .dialog {
-    animation: cyp-close var(--motion-exit) var(--motion-leave) forwards;
+    animation: saidtwice-close var(--motion-exit) var(--motion-leave) forwards;
   }
   dialog[open][data-closing]::backdrop, .dialog-backdrop[data-closing] {
-    animation: cyp-out var(--motion-exit) var(--motion-leave) forwards;
+    animation: saidtwice-out var(--motion-exit) var(--motion-leave) forwards;
   }
 }

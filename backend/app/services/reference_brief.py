@@ -129,12 +129,12 @@ def index_html(title, instructions, grading, files, links, missing):
         """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>CourseLens · Assignment</title>
+<title>SaidTwice · Assignment</title>
 <style>
 body{margin:3rem auto;max-width:50rem;padding:0 5%;font:16px/1.6 system-ui;color:#20302c;background:#fffcf7;overflow-wrap:anywhere}
 h1,h2{line-height:1.3}h2{margin-top:2rem;border-top:1px solid #d8ddd5;padding-top:1rem}
 a,b{color:#215c49}nav{display:flex;flex-wrap:wrap;gap:1rem}p{white-space:pre-wrap}small{color:#485b54}
-</style><body><b>CourseLens</b>""",
+</style><body><b>SaidTwice</b>""",
         "<h1>" + escape(title) + "</h1>",
         '<nav><a href="#instructions">Instructions</a><a href="#rubric">Rubric</a><a href="#files">Materials</a></nav>',
     ]

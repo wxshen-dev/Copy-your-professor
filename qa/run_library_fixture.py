@@ -110,8 +110,8 @@ def main():
     from app.core.config import settings
 
     settings.canvas_base_url = settings.canvas_token = None
-    if not settings.test_database_url or not settings.test_database_url.endswith("/cyp_test"):
-        raise RuntimeError("Requires cyp_test")
+    if not settings.test_database_url or not settings.test_database_url.endswith("/saidtwice_test"):
+        raise RuntimeError("Requires saidtwice_test")
     settings.database_url = settings.test_database_url
     schema = "libraryqa_" + uuid4().hex
     admin = create_engine(settings.database_url)

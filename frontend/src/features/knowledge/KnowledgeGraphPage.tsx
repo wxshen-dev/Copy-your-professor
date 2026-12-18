@@ -689,7 +689,7 @@ export function KnowledgeGraphPage({ course }: { course: Course | null }) {
                 <div className="knowledge-toolbar">
                   {screen && weekly && (
                     <div className="week-brand">
-                      <strong>CourseLens</strong>
+                      <strong>SaidTwice</strong>
                       <span title={course.name}>
                         {course.code || course.name}
                       </span>

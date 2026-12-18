@@ -38,4 +38,4 @@ class PcmWorklet extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor("cyp-pcm-capture", PcmWorklet);
+registerProcessor("saidtwice-pcm-capture", PcmWorklet);

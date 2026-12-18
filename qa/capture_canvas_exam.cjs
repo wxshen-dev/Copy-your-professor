@@ -3,8 +3,8 @@ const { chromium } = require("../frontend/node_modules/playwright-core");
 const { mkdir } = require("node:fs/promises");
 const path = require("node:path");
 
-const courseId = Number(process.env.CYP_QA_COURSE_ID);
-if (!Number.isInteger(courseId) || courseId < 1) throw new Error("Set CYP_QA_COURSE_ID");
+const courseId = Number(process.env.SAIDTWICE_QA_COURSE_ID);
+if (!Number.isInteger(courseId) || courseId < 1) throw new Error("Set SAIDTWICE_QA_COURSE_ID");
 
 async function main() {
   const output = path.join(__dirname, "frontend", "phase-5");
@@ -15,7 +15,7 @@ async function main() {
   });
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await context.addInitScript((id) => localStorage.setItem("cyp_course_id", String(id)), courseId);
+    await context.addInitScript((id) => localStorage.setItem("saidtwice_course_id", String(id)), courseId);
     const page = await context.newPage();
     await page.goto("http://127.0.0.1:5173/exam");
     await page.getByRole("option", { name: "Canvas · TEST FIXTURE — Canvas final quiz" }).waitFor({ state: "attached" });

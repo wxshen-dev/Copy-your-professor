@@ -3,15 +3,15 @@ const { chromium } = require("../frontend/node_modules/playwright-core");
 const { mkdir } = require("node:fs/promises");
 const path = require("node:path");
 
-const courseId = Number(process.env.CYP_QA_COURSE_ID);
-if (!Number.isInteger(courseId) || courseId < 1) throw new Error("Set CYP_QA_COURSE_ID");
+const courseId = Number(process.env.SAIDTWICE_QA_COURSE_ID);
+if (!Number.isInteger(courseId) || courseId < 1) throw new Error("Set SAIDTWICE_QA_COURSE_ID");
 
 async function main() {
   const output = path.join(__dirname, "frontend", "phase-6");
   await mkdir(output, { recursive: true });
   const browser = await chromium.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await context.addInitScript((id) => { if (!localStorage.getItem("cyp_course_id")) localStorage.setItem("cyp_course_id", String(id)); }, courseId);
+  await context.addInitScript((id) => { if (!localStorage.getItem("saidtwice_course_id")) localStorage.setItem("saidtwice_course_id", String(id)); }, courseId);
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -58,7 +58,7 @@ async function main() {
   await page.getByText("Explain the case reasoning", { exact: false }).waitFor();
   const otherResponse = await page.request.post("http://127.0.0.1:8000/courses", { data: { name: "QA other course" } });
   const otherCourse = await otherResponse.json();
-  await page.evaluate((id) => localStorage.setItem("cyp_course_id", String(id)), otherCourse.id);
+  await page.evaluate((id) => localStorage.setItem("saidtwice_course_id", String(id)), otherCourse.id);
   await page.reload();
   await page.getByText("No questions", { exact: false }).waitFor();
   if (errors.length) throw new Error(errors.join("; "));

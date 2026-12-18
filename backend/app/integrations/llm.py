@@ -67,7 +67,7 @@ def _run_cli_json(prompt: str, schema: dict, provider: Provider, timeout_seconds
     executable = shutil.which("codex" if provider == "codex_cli" else "claude")
     if not executable:
         raise ProviderError(f"{provider} official CLI is unavailable")
-    with tempfile.TemporaryDirectory(prefix="cyp-llm-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="saidtwice-llm-") as temporary:
         root = Path(temporary)
         if provider == "codex_cli":
             schema_path = root / "schema.json"
@@ -95,7 +95,7 @@ def _run_cli_json(prompt: str, schema: dict, provider: Provider, timeout_seconds
         if model:
             command[2:2] = ["--model", model]
         env = os.environ.copy()
-        for key in ("CANVAS_TOKEN", "DATABASE_URL", "TEST_DATABASE_URL", "CYP_DB_PASSWORD",
+        for key in ("CANVAS_TOKEN", "DATABASE_URL", "TEST_DATABASE_URL", "SAIDTWICE_DB_PASSWORD", "CYP_DB_PASSWORD",
                     "OPENAI_API_KEY", "CODEX_API_KEY", "ANTHROPIC_API_KEY"):
             env.pop(key, None)
         try:

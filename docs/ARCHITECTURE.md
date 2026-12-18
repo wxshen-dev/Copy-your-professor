@@ -1,6 +1,6 @@
-# CourseLens architecture
+# SaidTwice architecture
 
-CourseLens runs on one computer for one student. A React app talks to a FastAPI process over HTTP and a classroom audio WebSocket. PostgreSQL stores course records, passages, review history, and the knowledge graph. The backend keeps original files under `data/`.
+SaidTwice runs on one computer for one student. A React app talks to a FastAPI process over HTTP and a classroom audio WebSocket. PostgreSQL stores course records, passages, review history, and the knowledge graph. The backend keeps original files under `data/`.
 
 ## Where changes belong
 

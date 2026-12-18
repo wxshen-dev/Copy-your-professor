@@ -8,7 +8,7 @@ export function dismiss(element: HTMLElement | null, close: () => void) {
     .find(
       (animation) =>
         animation instanceof CSSAnimation &&
-        ["cyp-close", "cyp-out"].includes(animation.animationName),
+        ["saidtwice-close", "saidtwice-out"].includes(animation.animationName),
     );
   if (!exit) return close();
   const finish = () => {

@@ -14,7 +14,7 @@ async function main() {
     const response = await page.request.post("http://127.0.0.1:8000/courses", { data: { name: "QA Page Smoke", code: "SMOKE8" } });
     if (!response.ok()) throw new Error(await response.text());
     const course = await response.json();
-    await page.addInitScript((id) => { if (!localStorage.getItem("cyp_course_id")) localStorage.setItem("cyp_course_id", String(id)); }, course.id);
+    await page.addInitScript((id) => { if (!localStorage.getItem("saidtwice_course_id")) localStorage.setItem("saidtwice_course_id", String(id)); }, course.id);
     const routes = [
       ["today", "/"], ["courses", "/courses"],
       ["materials", "/materials"], ["professor", "/lens"], ["knowledge", "/knowledge"],

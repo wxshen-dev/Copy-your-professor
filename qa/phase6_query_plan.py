@@ -5,7 +5,7 @@ from app.core.config import settings
 
 
 def main() -> None:
-    assert settings.test_database_url and settings.test_database_url.endswith("/cyp_test")
+    assert settings.test_database_url and settings.test_database_url.endswith("/saidtwice_test")
     engine = create_engine(settings.test_database_url)
     with engine.connect() as connection:
         transaction = connection.begin()
@@ -14,7 +14,7 @@ def main() -> None:
                 "SELECT id FROM course WHERE code='TEST-REVIEW' ORDER BY id DESC LIMIT 1"
             ))
             if course_id is None:
-                raise RuntimeError("Run backend/tests/study_fixture.py against cyp_test first")
+                raise RuntimeError("Run backend/tests/study_fixture.py against saidtwice_test first")
             route_id = connection.scalar(text("SELECT id FROM reasoning_route WHERE course_id=:course ORDER BY position LIMIT 1"), {"course": course_id})
             concept_id = connection.scalar(text("SELECT id FROM knowledge_point WHERE course_id=:course ORDER BY id LIMIT 1"), {"course": course_id})
             question_id = connection.scalar(text("SELECT id FROM practice_question WHERE course_id=:course AND route_id=:route"),

@@ -335,7 +335,7 @@ function ClassroomSession({
       const context = new AudioContext();
       await context.audioWorklet.addModule("/pcm-worklet.js");
       const source = context.createMediaStreamSource(stream);
-      const node = new AudioWorkletNode(context, "cyp-pcm-capture");
+      const node = new AudioWorkletNode(context, "saidtwice-pcm-capture");
       node.port.onmessage = (event) => {
         if (socket.readyState !== WebSocket.OPEN) return;
         if (socket.bufferedAmount > 1_000_000) {

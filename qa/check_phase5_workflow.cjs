@@ -1,4 +1,4 @@
-/* Browser workflow on the isolated synthetic fixture. Mutates only cyp_test. */
+/* Browser workflow on the isolated synthetic fixture. Mutates only saidtwice_test. */
 const { chromium } = require("../frontend/node_modules/playwright-core");
 const { mkdir } = require("node:fs/promises");
 const path = require("node:path");

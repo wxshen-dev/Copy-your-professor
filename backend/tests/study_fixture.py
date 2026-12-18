@@ -64,8 +64,8 @@ def seed_lesson(db: Session) -> int:
 
 if __name__ == "__main__":
     url = settings.test_database_url
-    if not url or not url.endswith("/cyp_test"):
-        raise SystemExit("Set TEST_DATABASE_URL to an isolated cyp_test database.")
+    if not url or not url.endswith("/saidtwice_test"):
+        raise SystemExit("Set TEST_DATABASE_URL to an isolated saidtwice_test database.")
     with Session(create_engine(url)) as session, session.begin():
         course_id = seed_lesson(session)
     print(course_id)

@@ -1,56 +1,93 @@
-# CourseLens
+![SaidTwice — Said once? Take notes. Said twice? Highlight it. Said three times? See you on the exam.](docs/saidtwice.png)
 
-**Build a study map around what your professor actually taught.**
+<h1 align="center">Your professor said it twice. We took the hint.</h1>
 
-CourseLens is a local study app that uses AI to turn Canvas readings, grading rubrics, and class transcripts into an interactive knowledge map. Trace an idea across weeks, see why your professor emphasized it, and try it in a new setting.
+<p align="center">
+  <strong>SaidTwice</strong> turns lecture transcripts, readings, and Canvas rubrics into an interactive study map.<br>
+  See what your professor kept coming back to, check the original quote, and try a new question.
+</p>
 
-[Quick start](#run-locally) · [First map](#build-your-first-map) · [Privacy](#privacy-and-ai) · [Tests](#development)
+<p align="center">
+  <a href="#try-the-question"><strong>Try a question</strong></a> ·
+  <a href="#run-locally">Quick start</a> ·
+  <a href="#build-your-first-map">Sample lesson</a> ·
+  <a href="#privacy-and-ai">Privacy</a> ·
+  <a href="#development">Development</a>
+</p>
 
-## What should I review first?
+## Try the question
 
-Imagine a statistics class. Of 100 students surveyed at the library entrance, 80 want longer hours. **Can we say that 80% of all students agree?**
+> **Oct 5** · “80 out of 100 students at the library want longer hours. Who did the survey miss?”<br>
+> **Oct 12** · “Okay, now you’ve asked 1,000 students at the same door. Who did the survey miss?”
 
-Here’s how **Knowledge** could turn that discussion into a review map.
+You wrote down **80%**. Your professor asked **who was missing**. Twice.
 
-| On the map | What to review and why |
+Now the campus gym surveys 1,000 people at the entrance. **Can the gym speak for the whole campus?**
+
+<details>
+<summary><strong>Check your answer</strong></summary>
+
+No. Students who never go to the gym had no chance to respond. They might have very different opinions about the gym. Asking more people at the same door leaves the same group out.
+
+That’s **selection bias**. A better starting point would be a random sample from the student directory. You’d still want to check who actually responds.
+
+</details>
+
+[![SaidTwice knowledge map with Selection bias open beside two weeks of survey concepts, the classroom example, and a new gym survey question.](docs/selection-bias.png)](docs/selection-bias.png)
+
+*The Knowledge screen running with fictional course data. [Read the sample notes](docs/survey-lesson.txt) or [open the full-size screenshot](docs/selection-bias.png).*
+
+## What should I study first?
+
+In the sample lesson, the professor mentions one topic on the exam and spends two classes asking about another. SaidTwice keeps those clues separate.
+
+| On the map | What you can check in the notes |
 | --- | --- |
-| ◆ **Exam cues** | The professor named **sample proportions** for the exam. Compute 80 ÷ 100. Who does the denominator represent? |
-| ○ **Core concepts** | The professor kept asking who the survey missed. Would a larger sample at the same entrance fix **selection bias**? |
-| • **Supporting** | The class briefly covered **weighting**. Work through a weighted estimate. What if one group is missing entirely? |
+| **Exam cue** · Sample proportion | “On the exam, be ready to calculate a sample proportion.” Can you explain why the denominator is 100? |
+| **Core concept** · Selection bias | The same question came up twice. Can you spot the problem when the library becomes a gym? |
+| **Supporting idea** · Weighting | The reading mentions it briefly. Can you weight a group that gave zero responses? |
 
-The 80% describes **respondents**. Even 1,000 interviews at the same entrance would miss students who never visit.
+Repetition can make a topic worth reviewing. An **exam cue** needs an explicit exam mention. Open **Sources** to check the passage, then decide what belongs in **Exam Prep**. Only your instructor can confirm the exam scope.
 
-**Priority and difficulty are separate.** A simple calculation can be on the exam. A supporting idea like weighting may need a step-by-step example. The model considers the instructor’s explanations, questions, and feedback without a fixed quota for each level.
+## From the first lecture to finals
 
-Select a concept to highlight its connections and open its study guide beside the map. Use **Sources** to check the passage or transcript behind a recommendation. An exam cue points to an explicit mention. Only your instructor can confirm the exam scope.
+| When you’re thinking… | Open… |
+| --- | --- |
+| “Where’s the rubric for Friday?” | **Materials** to see this week’s work. **Find references** gathers related readings, instructions, and available grading criteria into a ZIP with a `Start here.html` index. |
+| “Wait, did she just say that again?” | **Live Classroom** to follow along, summarize the session, and save selected highlights as a map source. You can also use **No microphone**. |
+| “Did he say this would be on the exam?” | **Professor Lens** to check the evidence behind a suggested priority. |
+| “I know the definition. Can I use it?” | **Knowledge → Review by question** to work through the reasoning, then **Practice** to try a different example. |
+| “I’ve got 45 minutes.” | **Exam Prep** to set a time budget, choose topics, and build a review plan. Add the exam rules to start a self-reviewed mock exam. |
 
-## From Monday’s reading to the final
-
-- **Before class** — Check **Materials → This week** for readings, discussions, and due dates. For a larger assignment, use **Find references** to gather related material across modules. The ZIP bundles instructions, the available rubric, and saved files. Open `Start here.html` for the index and online links.
-- **In class** — Pick a session in **Live Classroom** and prepare a brief once. Paste a question or slide screenshot and include recent transcript lines when useful. Choose **No microphone** to participate without capturing audio.
-- **After class** — Choose **Summarize** to rank highlights from one to three stars. Select the ones to revisit and choose **Save as map source**. You can include the full transcript.
-- **Before the exam** — Switch between available weeks and the course map. Follow a reasoning path with **Review by question**. Check evidence in **Professor Lens**, set the scope in **Exam Prep**, and test yourself in **Practice**.
-
-**Settings → Language** supports English, English + 中文, and 中文. Changing languages uses saved text and keeps original sources intact.
+Choose English, 中文, or both in **Settings → Language**. Your original materials stay intact.
 
 ## Run locally
 
-CourseLens is a single-user app. These commands use Windows PowerShell, Python 3.12, Node.js 22.12+ with npm, and Docker Compose for PostgreSQL 16. Start in the repository root.
+You’ll need **Python 3.12**, **Node.js 22.12+** with npm, and **Docker Compose** for PostgreSQL 16. Clone this repository using **Code → HTTPS** or download the ZIP and extract it. Open Windows PowerShell in the project folder.
 
-### 1. Configure the database
-
-Copy the [environment template](.env.example) if you don’t already have a local configuration.
+**1. Set up PostgreSQL.** This creates a local password on first run and leaves an existing `.env` alone.
 
 ```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+if (!(Test-Path .env)) {
+    $password = py -3.12 -c "import secrets; print(secrets.token_hex(24))"
+    if (!$password) { throw "Install Python 3.12 with the py launcher first." }
+    (Get-Content .env.example -Raw).Replace("replace-with-a-unique-local-password", $password) | Set-Content -Encoding ascii .env
+}
+docker compose up -d --wait
 ```
 
-In `.env`, replace all three password placeholders with the same unique, URL-safe password. Keep the application and test database names distinct. You can leave Canvas and AI disabled.
+<details>
+<summary>Already have courses from an earlier version?</summary>
 
-### 2. Start the API
+Keep your existing folder, `.env`, and `data/`. The original database credentials and volume still work. If you rename the folder, set `COMPOSE_PROJECT_NAME` in `.env` to the previous Compose project name before starting Docker. Otherwise Compose may start an empty volume. Run `docker compose ls -a` to check the project name. Keep the existing volume.
+
+For development, change only the database name at the end of `TEST_DATABASE_URL` to `saidtwice_test` before running the test setup. Leave `DATABASE_URL` unchanged.
+
+</details>
+
+**2. Start the API.** Leave this terminal running.
 
 ```powershell
-docker compose up -d --wait
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".\backend[test]"
 Push-Location backend
@@ -59,34 +96,30 @@ Pop-Location
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-### 3. Start the web app
-
-Open a second PowerShell window in the repository root.
+**3. Start the web app** in a second PowerShell window from the project folder.
 
 ```powershell
-Set-Location frontend
+cd frontend
 npm ci
-npm run dev -- --host 127.0.0.1
+npm run dev
 ```
 
-Open [CourseLens](http://127.0.0.1:5173/) or check [API health](http://127.0.0.1:8000/health). If port 8000 is busy, change the API port and set `CYP_DEV_API_PORT` to the same value in `frontend/.env.development.local`. Restart Vite.
-
-**Try it without an account.** Choose **Courses → Add manual course**, create a course, then choose **Materials → Upload files**. Add a PDF or a plain-text reading and find it under **All materials**.
+Open [SaidTwice](http://127.0.0.1:5173/) and check [API health](http://127.0.0.1:8000/health). If you change the API port, set `SAIDTWICE_DEV_API_PORT` to the same number in `frontend/.env.development.local` and restart Vite.
 
 ## Build your first map
 
-1. **Choose a lesson.** Start with a reading, lecture notes, or a saved recap from the same course.
-2. **Enable a provider.** Sign in to Codex CLI or Claude Code on the same machine. Set `STUDY_CLI_ENABLED=true` in `.env` and restart the API. **Settings → Local AI tools** checks whether the command is installed.
-3. **Preview the map.** Open **Knowledge → Generate map**, choose sources and a provider, then select **Generate preview**. Review the concepts, examples, reasoning routes, and any gaps before choosing **Add to Knowledge**.
-4. **Test the idea.** Try a practice question in a new setting. Move the library survey to a campus gym. Who might be missing now?
+1. **Try the sample without Canvas.** Choose **Courses → Add manual course**, then **Materials → Upload files**. Select [survey-lesson.txt](docs/survey-lesson.txt) from the `docs` folder. Browsing your materials works without AI.
+2. **Enable AI for map generation.** Sign in to Codex CLI or Claude Code on this computer. Set `STUDY_CLI_ENABLED=true` in `.env`, restart the API, and check **Settings → Local AI tools**.
+3. **Generate a preview.** In **Knowledge → Generate map**, select the notes and provider, review what will be sent, then choose **Generate preview**. Check the suggestions before choosing **Add to Knowledge**.
+4. **Look for the repeated question.** Open the concept about selection bias and check **Sources**. Can you find both lectures? The exact map and practice questions will vary.
 
-**Using Canvas?** Set `CANVAS_BASE_URL` to your school’s HTTPS origin and `CANVAS_TOKEN` to your token in `.env`. Restart the API, open **Settings → Test read-only connection**, preview a course, add it locally, and choose **Sync sources**.
+**Bringing your own course?** Set `CANVAS_BASE_URL` to your school’s HTTPS origin and `CANVAS_TOKEN` to your token in `.env`. Restart the API, open **Settings → Test read-only connection**, preview the course, add it, and choose **Sync sources**.
 
 ## Privacy and AI
 
-Canvas access is read-only. Write in your preferred editor, then discuss or submit in Canvas. CourseLens stores course data in local PostgreSQL and original files under `data/`. Keep your `.env` private.
+SaidTwice runs on one computer for one student. Canvas access is read-only. Submit work in Canvas. SaidTwice stores course data in local PostgreSQL and original files under `data/`. Keep your `.env` private.
 
-**AI is optional and off by default.** A CLI runs on your computer, but an approved request can send course content to OpenAI or Anthropic and consume account quota. Check the request and your course rules before sharing anything.
+**AI is optional and off by default.** The AI tools run through a local CLI. An approved request can send course content to OpenAI or Anthropic and consume account quota. Check the request and your course rules before sharing anything.
 
 - `STUDY_CLI_ENABLED=true` enables maps, schedule previews, class briefs, discussion support, and recaps.
 - `CODEX_REFERENCES_ENABLED=true` enables assignment reference search through Codex CLI signed in with ChatGPT.
@@ -111,7 +144,7 @@ Restart the API after installation. The speaker model lives in `data/models/`.
 
 [Architecture](docs/ARCHITECTURE.md) · [React and TypeScript frontend](frontend/src/) · [FastAPI backend](backend/app/) · [Alembic migrations](backend/alembic/versions/) · [Browser checks](qa/)
 
-Run from the repository root with PostgreSQL running. **Use an isolated `cyp_test` database.** The tests clear tables in `TEST_DATABASE_URL`. Never point it at your course database.
+Run from the repository root with PostgreSQL running. **Use an isolated `saidtwice_test` database.** The tests clear tables in `TEST_DATABASE_URL`. Never point it at your course database.
 
 ```powershell
 .\.venv\Scripts\python.exe backend\scripts\init_test_db.py
@@ -122,3 +155,7 @@ Push-Location frontend
 npm run build
 Pop-Location
 ```
+
+## What did your professor say twice?
+
+If you’ve got a good example, open an issue with a fictional version of the two moments and the practice question you wish you’d had. Leave out names, recordings, and private course material.

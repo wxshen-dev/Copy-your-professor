@@ -1,4 +1,4 @@
-"""Explicit browser QA fixture. Uses cyp_test and never contacts real Canvas."""
+"""Explicit browser QA fixture. Uses saidtwice_test and never contacts real Canvas."""
 
 from pathlib import Path
 import sys
@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from app.core.config import settings  # noqa: E402
 
-assert settings.test_database_url and settings.test_database_url.endswith("/cyp_test")
+assert settings.test_database_url and settings.test_database_url.endswith("/saidtwice_test")
 settings.database_url = settings.test_database_url
 settings.canvas_base_url = "https://canvas.test"
 settings.canvas_token = "TEST_FIXTURE_ONLY"

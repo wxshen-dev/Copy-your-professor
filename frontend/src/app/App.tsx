@@ -131,7 +131,9 @@ function Workspace() {
       const target = Number(new URLSearchParams(location.search).get("course"));
       if (Number.isSafeInteger(target) && target > 0) return target;
     }
-    const saved = window.localStorage.getItem("cyp_course_id");
+    const saved =
+      window.localStorage.getItem("saidtwice_course_id") ??
+      window.localStorage.getItem("cyp_course_id");
     return saved ? Number(saved) : null;
   });
   const [courseError, setCourseError] = useState("");
@@ -168,8 +170,9 @@ function Workspace() {
   }, []);
   useEffect(() => {
     if (selected)
-      window.localStorage.setItem("cyp_course_id", String(selected));
-    else window.localStorage.removeItem("cyp_course_id");
+      window.localStorage.setItem("saidtwice_course_id", String(selected));
+    else window.localStorage.removeItem("saidtwice_course_id");
+    window.localStorage.removeItem("cyp_course_id");
   }, [selected]);
 
   const activeCourse = courses.find((course) => course.id === selected) ?? null;
@@ -177,9 +180,9 @@ function Workspace() {
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <img className="brand-mark" src="/courselens.svg" alt="" />
+          <img className="brand-mark" src="/saidtwice.svg" alt="" />
           <div>
-            <strong>CourseLens</strong>
+            <strong>SaidTwice</strong>
           </div>
           {mobile && (
             <button

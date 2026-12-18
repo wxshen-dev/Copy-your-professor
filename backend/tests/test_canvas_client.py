@@ -97,7 +97,7 @@ def test_canvas_preview_api_uses_fixture_and_missing_config_is_honest(monkeypatc
 
 
 def test_canvas_metadata_sync_is_idempotent_and_preserves_module_references() -> None:
-    assert settings.test_database_url and settings.test_database_url.endswith(("/cyp_test", "/cyp_test_speaker"))
+    assert settings.test_database_url and settings.test_database_url.endswith(("/saidtwice_test", "/saidtwice_test_speaker"))
     engine = create_engine(settings.test_database_url)
     with engine.begin() as connection:
         clear_test_data(connection)
@@ -235,7 +235,7 @@ def test_canvas_metadata_sync_is_idempotent_and_preserves_module_references() ->
 
 
 def test_canvas_resource_list_query_count_is_fixed_for_10_and_100() -> None:
-    assert settings.test_database_url and settings.test_database_url.endswith(("/cyp_test", "/cyp_test_speaker"))
+    assert settings.test_database_url and settings.test_database_url.endswith(("/saidtwice_test", "/saidtwice_test_speaker"))
     engine = create_engine(settings.test_database_url)
     with engine.begin() as connection:
         clear_test_data(connection)
