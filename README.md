@@ -10,7 +10,7 @@ CourseLens 是一款在本机运行的 AI 学习助手。它把分散在 Canvas 
 
 CourseLens 区分课程原文、可核实的教授陈述、AI 推断和学生作品。Canvas 只读，云端推理默认关闭。
 
-> Phase 0–3 已完成各自的阶段验收。真实 Canvas 已验证课程预览和单课部分同步，详见 [Canvas 验证记录](qa/phase-2.md)。Phase 4–8 已有可运行的独立功能，真实课堂、多说话人准确度、模型评分等门槛尚未完成。参见 [实施计划](IMPLEMENTATION_PLAN.md)与 `qa/phase-*.md` 阶段记录。
+> Phase 0–3 已完成各自的阶段验收。真实 Canvas 已验证课程预览和单课部分同步，详见 [Canvas 验证记录](qa/phase-2.md)。Phase 4–8 已有可运行的独立功能，真实课堂、多说话人准确度、模型评分等门槛尚未完成。参见 [各阶段验收记录](qa/)。
 
 ## 当前可用功能
 
@@ -93,6 +93,6 @@ Push-Location frontend; npm run build; Pop-Location
 
 ## 设计与本机参考文件
 
-[AGENTS.md](AGENTS.md) 定义长期开发规范；[架构说明](ARCHITECTURE.md) 标明代码归属与依赖方向；[设计文档](Copy_Your_Professor_DESIGN_v0.5.md)、[实施计划](IMPLEMENTATION_PLAN.md) 和 [前端验收标准](FRONTEND_ACCEPTANCE.md) 定义产品与界面要求。原型 HTML、课程知识图、课程 fixture、原型截图和设计压缩包只保留在本机，**不提交到 GitHub**。这些文件由 `.gitignore` 排除；已被 Git 跟踪的文件仍需单独从索引移除。因此新克隆的仓库可以开发通用课程流程，但若要复现原型视觉对比或本机课程参考视图，需要由文件持有人自行放回相应的本机路径。
+[AGENTS.md](AGENTS.md) 定义开发规范，[架构说明](ARCHITECTURE.md) 标明代码归属与依赖方向。设计提示词、设计文档、实施计划、前端验收清单、原型和课程资料只保留在本机，由 `.gitignore` 排除。新克隆的仓库可以开发通用课程流程。复现原型视觉对比或本机课程参考视图时，需要另行提供相应的本地文件。
 
 本项目目前是开发中的本机原型；请以各阶段 `qa/phase-*.md` 的实际测试结果和未验证项为准。
