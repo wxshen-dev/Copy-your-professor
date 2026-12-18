@@ -1,7 +1,7 @@
 """Graph use cases and query behavior."""
 
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date
 
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -61,21 +61,17 @@ def review_weeks(course_id, scopes, db):
             if slot["module_id"]:
                 meetings[slot["module_id"]].add(slot["start"].date())
     entries = defaultdict(set)
-    days = {}
     for link in links:
         dates = [link.started_at.astimezone().date()] if link.started_at else meetings.get(link.module_id, ())
         for day in dates:
-            monday = day - timedelta(days=day.weekday())
-            days[monday] = min(days.get(monday, day), day)
-            entries[monday].add(link.concept)
+            entries[day.isoformat()].add(link.concept)
     # An analyzed class replaces only the inferred slice for its date.
-    result = {days[week].isoformat(): entries[week] for week in entries}
     saved = defaultdict(set)
     for key, scope in scopes.items():
         if scope and scope != "overview":
             saved[scope].add(key)
-    result.update(saved)
-    return [{"day": day, "ids": sorted(result[day])} for day in sorted(result)]
+    entries.update(saved)
+    return [{"day": day, "ids": sorted(entries[day])} for day in sorted(entries)]
 
 
 def get_graph(course_id, limit, db, weeks=False):

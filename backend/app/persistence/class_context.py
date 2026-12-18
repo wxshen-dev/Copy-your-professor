@@ -8,17 +8,25 @@ from app.persistence.models import (
 
 def schedule_query(course_ids):
     # Inspect timetable pages only, never load every reading or return raw text to the client.
+    syllabus = select(Resource.course_id, Resource.material_id).where(
+        Resource.course_id.in_(course_ids), Resource.resource_type == "syllabus",
+        Resource.status == "ready").distinct().subquery()
+    is_syllabus = or_(syllabus.c.material_id.is_not(None), Material.title.ilike("%syllabus%"))
     ranked = select(
-        Material.title.label("document_title"), Course.id.label("course_id"), Course.code, Course.term, Material.id.label("document"),
+        is_syllabus.label("is_syllabus"), Course.id.label("course_id"), Course.code, Course.term, Material.id.label("document"),
         func.left(Passage.text, 8000).label("body"),
         func.row_number().over(partition_by=Course.id, order_by=(
-            Material.title.ilike("%syllabus%").desc(), Material.id.desc(), Passage.locator_index, Passage.id)).label("position"),
-    ).join(Material, Material.course_id == Course.id).join(
+            is_syllabus.desc(), Material.id.desc(), Passage.locator_index, Passage.id)).label("position"),
+    ).join(Material, Material.course_id == Course.id).outerjoin(
+        syllabus, (syllabus.c.course_id == Course.id) & (syllabus.c.material_id == Material.id)).join(
         Passage, Passage.material_id == Material.id).where(
         Course.id.in_(course_ids), Material.status == "ready", Material.is_current,
         Material.source_kind.in_(["pdf", "canvas_html", "uploaded_text", "manual_text"]),
-        Material.title.bool_op("~*")(r"\m(syllabus|schedule|timetable|calendar|course outline|class times|course information|meeting times|orientation)\M|课表|课程安排"),
-        Passage.text.bool_op("~*")(r"[0-9]:[0-9]{2}|[0-9]/[0-9]|\m(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\M"),
+        or_(is_syllabus, Material.title.bool_op("~*")(
+            r"\m(schedule|timetable|calendar|course outline|class times|course information|meeting times|orientation)\M|课表|课程安排|教学大纲")),
+        Passage.text.bool_op("~*")(r"[0-9]:[0-9]{2}|[0-9]/[0-9]|20[0-9]{2}-[0-9]|[0-9]\s*[ap]\.?m|"
+                                   r"\m(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\M|"
+                                   r"^\s*(session|week|module|lecture|class|lesson|unit|wk\.?)\s*#?\s*[0-9]"),
     ).subquery()
     return select(ranked).where(ranked.c.position <= 40).order_by(
         ranked.c.course_id, ranked.c.position)
@@ -105,14 +113,14 @@ def sources_query(course_id, module_id, number=None):
     syllabus = (Resource.resource_type == "syllabus") | (
         (Resource.resource_type == "files") & Material.title.ilike("%syllabus%"))
     match = syllabus
-    if module_id is not None:
+    if module_id is not None or number:
         linked = select(Item.canvas_resource_id).where(Item.module_id == module_id, ~Item.locked)
-        parent = Resource.id.in_(linked)
+        parent = Resource.id.in_(linked) if module_id is not None else False
         if number:
             notice = (Resource.resource_type == "announcements") & ~Resource.title.bool_op("~*")(
                 r"\m(moved|rescheduled|postponed|no class|cancelled|canceled|schedule change)\M"
             ) & Resource.title.bool_op("~*")(
-                rf"\m(session|module|week|lecture)\s*#?\s*0*{number}\M")
+                rf"\m(session|module|week|lecture|unit|lesson|class|wk\.?)\s*#?\s*0*{number}\M|第\s*0*{number}\s*(周|课|讲|单元)")
             parent = or_(parent, notice)
         direct = select(func.unnest(Resource.file_ids).label("file_id")).where(
             Resource.course_id == course_id, parent,
@@ -122,6 +130,8 @@ def sources_query(course_id, module_id, number=None):
         ).subquery()
         match = or_(parent, (Resource.resource_type == "files") &
                     Resource.external_id.in_(select(cast(direct.c.file_id, String))))
+        if module_id is None:
+            match = or_(syllabus, match)
     # A single, reviewable set of excerpts from locally readable Canvas sources.
     return select(Material.id, Material.title, Material.source_kind).join(
         Resource, Resource.material_id == Material.id).where(

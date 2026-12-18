@@ -1,35 +1,63 @@
 """Combine dated local source records and reviewed schedules before applying notices."""
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, datetime, time, timedelta
 
 from app.core.config import settings
 from app.services.class_context import match_module
 from app.persistence.class_context import schedule_query, notices_query, plans_query, modules_query
 
-_MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
-_CLOCKS = re.compile(r"(\d{1,2}:\d{2})\s*([ap])\.?m\.?\s*[-–—]\s*(\d{1,2}:\d{2})\s*([ap])\.?m\.?", re.I)
-_WEEKDAY = re.compile(r"\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)s?\b", re.I)
-_DATE = re.compile(rf"^({_MONTH})\s+(\d{{1,2}}),?\s+(20\d\d)\b", re.I)
-_WEEK = re.compile(rf"^(?:(\d{{1,2}})\s+({_MONTH})\s+(\d{{1,2}})|(\d{{1,2}})/(\d{{1,2}})\s+(\d{{1,2}}))\b", re.I)
-_SKIP = re.compile(r"\b(?:no class|holidays?|break|exam(?:ination)?|midterm|quiz|office hours?|cancel[le]+d)\b", re.I)
+_MONTH = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
+_CLOCK = r"(\d{1,2}(?::\d{2})?)\s*(?:([ap])\.?m\.?)?"
+_CLOCKS = re.compile(rf"(?<![\d:/-]){_CLOCK}\s*(?:[-–—]|to)\s*{_CLOCK}(?![\d:/-])", re.I)
+_WEEKDAY = re.compile(r"\b(Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)s?\b", re.I)
+_DATE = re.compile(rf"\b(?:(20\d\d)-(\d{{1,2}})-(\d{{1,2}})|({_MONTH})\.?\s+(\d{{1,2}})(?:,?\s+(20\d\d))?|(\d{{1,2}})/(\d{{1,2}})(?:/(20\d\d))?)\b", re.I)
+_HEADING = re.compile(r"^(?:session|week|module|lecture|class|lesson|unit|wk\.?)\s*#?\s*(\d{1,3})\b", re.I)
+_SKIP = re.compile(r"\b(?:no class|holidays?|break|exam(?:ination)?|midterm|quiz|office hours?|cancell?ed|due|deadline)\b", re.I)
 
 
 def _time_range(line):
-    clock = _CLOCKS.search(line)
-    if clock and not _SKIP.search(line):
+    intervals = []
+    for a, am, b, bm in _CLOCKS.findall(line):
+        if bool(am) != bool(bm) or (not am and (":" not in a or ":" not in b)):
+            continue
         try:
-            start, end = [datetime.strptime(clock[i] + clock[i + 1] + "m", "%I:%M%p").time()
-                          for i in (1, 3)]
-            if start < end:
-                return start, end
+            start, end = [datetime.strptime(value + suffix + "m", "%I:%M%p" if ":" in value else "%I%p").time()
+                          if suffix else datetime.strptime(value, "%H:%M").time()
+                          for value, suffix in ((a, am), (b, bm))]
         except ValueError:
-            pass
-    return None
+            continue
+        if start < end:
+            intervals.append((start, end))
+    return intervals[0] if len(intervals) == 1 and not _SKIP.search(line) else None
 
 
 def _month(name):
     return datetime.strptime(name[:3], "%b").month
+
+
+def _calendar_date(match, year):
+    iso, month, day, name, named_day, named_year, mm, dd, numeric_year = match.groups()
+    year = iso or named_year or numeric_year or year
+    if not year:
+        return None
+    try:
+        return date(int(year), _month(name) if name else int(month or mm), int(day or named_day or dd))
+    except ValueError:
+        return None
+
+
+def _date_row(text, year):
+    text = text.lstrip(" :|–—-")
+    weekday = _WEEKDAY.match(text)
+    if weekday:
+        text = text[weekday.end():].lstrip(" .,")
+    match = _DATE.match(text)
+    if not match or not (when := _calendar_date(match, year)):
+        return None
+    if weekday and weekday[1][:3].lower() != when.strftime("%a").lower():
+        return None
+    return when, text[match.end():]
 
 
 def meetings(text, term):
@@ -37,70 +65,76 @@ def meetings(text, term):
     text = re.sub(rf"({_MONTH})[ \t]*\n\s*(\d{{1,2}})\b", r"\1 \2", text, flags=re.I)
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     years = set(re.findall(r"20\d{2}", term))
-    weekly = set()
+    year = next(iter(years)) if len(years) == 1 else None
+    weekly = defaultdict(set)
     for line in lines:
-        day = _WEEKDAY.search(line)
+        if (_HEADING.match(line) or not re.search(r"\b(?:class(?:es)?|meetings?|meets|course|lectures?|schedule|labs?|seminars?)\b", line, re.I)
+                or re.search(rf"\b{_MONTH}\.?\s+\d|\d/\d|20\d\d-\d", line, re.I)):
+            continue
         interval = _time_range(line)
-        if day and interval and re.search(r"(?:class|meeting|course|lecture|schedule)", line, re.I):
-            weekly.add((day[1].lower(), interval))
+        if interval:
+            for day in _WEEKDAY.findall(line):
+                weekly[day[:3].lower()].add(interval)
     session = None
     for index, line in enumerate(lines):
-        heading = re.match(r"(?:Session|Week|Module)\s+(\d+)\b", line, re.I)
+        heading = _HEADING.match(line)
         if heading:
-            session = int(heading[1]) if not _SKIP.search(line) else None
+            session = int(heading[1])
+            line = line[heading.end():]
+        if _SKIP.search(line):
+            session = None
             continue
-        explicit = _DATE.match(line)
-        row = _WEEK.match(line)
-        try:
-            if row and index + 1 < len(lines) and re.match(
-                    r"^(?:thanksgiving break|no class|holiday|spring break|midterm exam|final exam)", lines[index+1], re.I):
-                continue
-            if explicit and session and (interval := _time_range(line)):
-                when = date(int(explicit[3]), _month(explicit[1]), int(explicit[2]))
-                number, session = session, None
-            elif row and len(weekly) == 1 and len(years) == 1 and not _SKIP.search(line):
-                weekday, interval = next(iter(weekly))
-                when = date(int(next(iter(years))), _month(row[2]) if row[2] else int(row[4]),
-                            int(row[3] or row[5]))
-                number = int(row[1] or row[6])
-                if when.strftime("%A").lower() != weekday:
-                    continue
-            else:
-                continue
-        except ValueError:
+        first = re.match(r"^(\d{1,3})\s+", line)
+        parsed = _date_row(line[first.end():] if first else line, year)
+        if not parsed:
+            if not heading:
+                session = None
             continue
+        when, tail = parsed
+        last = re.match(r"^\s+(\d{1,3})\b(?!:|\s*[ap]\.?m)", tail, re.I)
+        number = int(first[1]) if first else session or (int(last[1]) if last else None)
+        session = None
+        if not number or (index + 1 < len(lines) and re.match(
+                r"^(?:thanksgiving break|no class|holiday|spring break|midterm exam|final exam)", lines[index+1], re.I)):
+            continue
+        interval = _time_range(tail)
+        if not interval:
+            times = weekly.get(when.strftime("%a").lower(), set())
+            if len(times) != 1 or _CLOCKS.search(tail):
+                continue
+            interval = next(iter(times))
         yield when, interval[0], interval[1], number
 
 
-def resolve_notice(slot, notices):
+def resolve_notice(slot, notices, *, unique_number=True):
     cid, day, start, end, number = slot
     changes = set()
     for title, source, body in notices:
         # Relative cancellations need a date anchor. Suppress an uncertain class instead of
         # assigning an invented end time or predicting a replacement from deadlines.
-        if re.search(r"\b(?:no class|cancell?ed)\b", title, re.I):
-            dates = [(int(a), int(b)) for a, b in re.findall(r"\b(\d{1,2})/(\d{1,2})\b", title)]
-            dates += [(_month(a), int(b)) for a, b in re.findall(rf"\b({_MONTH})\s+(\d{{1,2}})\b", title, re.I)]
-            if dates == [(day.month, day.day)]:
+        cancelled = re.search(r"\b(?:no class|cancell?ed)\b", title, re.I)
+        dates = [_calendar_date(m, day.year) for m in _DATE.finditer(title)]
+        if cancelled and dates:
+            if dates == [day]:
                 return None
-        anchor = re.search(rf"\b({_MONTH})\s+(\d{{1,2}})\b", body, re.I)
-        if not anchor:
             continue
-        try:
-            target = date(day.year, _month(anchor[1]), int(anchor[2]))
-        except ValueError:
+        anchor = _DATE.search(body)
+        if not anchor or not (target := _calendar_date(anchor, day.year)):
             continue
         if re.search("no class next week", title, re.I):
             if (day - timedelta(days=day.weekday())) == (target - timedelta(days=target.weekday()) + timedelta(days=7)):
                 return None
-        if not re.search(rf"\b(?:session|lecture|week)\s*#?\s*0*{number}\b", title, re.I):
+        if not re.search(rf"\b(?:session|lecture|week|class|lesson|unit|module)\s*#?\s*0*{number}\b", title, re.I):
             continue
-        if re.search(r"\b(?:no class|cancell?ed)\b", title, re.I):
-            return None
+        # A week number alone cannot identify one of several class meetings.
+        if cancelled:
+            if target == day:
+                return None
+            continue
+        if not unique_number:
+            continue
         interval = _time_range(body)
-        named = re.search(rf"\b({_MONTH})\s+(\d{{1,2}})\b", title, re.I)
-        if (interval and named and _month(named[1]) == target.month and int(named[2]) == target.day
-                and abs((day - target).days) <= 14):
+        if interval and dates == [target] and abs((day - target).days) <= 14:
             changes.add((cid, target, *interval, number, source, "announcement"))
     if len(changes) > 1:
         return None
@@ -118,25 +152,28 @@ def schedule(course_ids, db):
         if plan:
             plans[cid] = plan
     for row in db.execute(schedule_query(course_ids)):
-        documents[(row.course_id, row.document, row.code, row.term, row.document_title)].append(row.body)
+        term = row.term if re.search(r"20\d{2}", row.term or "") else row.code or ""
+        documents[(row.course_id, row.document, term, row.is_syllabus)].append(row.body)
     notices = defaultdict(list)
     for course_id, title, source, text in db.execute(notices_query(course_ids)):
         notices[course_id].append((title, source, text))
-    slots = {}
-    def add(key, doc, origin):
-        changed = resolve_notice(key, notices[key[0]])
-        if changed:
-            slots.setdefault(changed[:5], (changed[5] or doc, "announcement" if changed[5] else origin))
-
+    planned = {}
     for cid, plan in plans.items():
         for row in plan:
-            add((cid, date.fromisoformat(row["day"]), time.fromisoformat(row["start"]),
-                 time.fromisoformat(row["end"]) if row["end"] else None, row["number"]), row["source_id"], "reviewed")
-    for (cid, doc, code, term, title), pages in documents.items():
+            key = (cid, date.fromisoformat(row["day"]), time.fromisoformat(row["start"]),
+                   time.fromisoformat(row["end"]) if row["end"] else None, row["number"])
+            planned[key] = (row["source_id"], "reviewed")
+    for (cid, doc, term, syllabus), pages in documents.items():
         if cid in plans:
             continue
-        for day, start, end, number in meetings("\n".join(pages), f"{code} {term}"):
-            add((cid, day, start, end, number), doc, "syllabus" if "syllabus" in title.lower() else "course_material")
+        for day, start, end, number in meetings("\n".join(pages), term):
+            planned.setdefault((cid, day, start, end, number), (doc, "syllabus" if syllabus else "course_material"))
+    counts = Counter((key[0], key[4]) for key in planned)
+    slots = {}
+    for key, (doc, origin) in planned.items():
+        changed = resolve_notice(key, notices[key[0]], unique_number=counts[key[0], key[4]] == 1)
+        if changed:
+            slots.setdefault(changed[:5], (changed[5] or doc, "announcement" if changed[5] else origin))
     modules = defaultdict(list)
     names = {}
     for row in db.execute(modules_query(course_ids)):

@@ -7,15 +7,29 @@ from app.persistence.class_context import modules_query, sources_query, sample_t
 from app.services.courses import require_course
 
 
+_UNIT = re.compile(r"^(?:(?:module|week|session|unit|lecture|lesson|class|wk\.?)\s*#?\s*|M(?=\d))(\d+)\b", re.I)
+_ZH_UNIT = re.compile(r"^第\s*(\d+)\s*(?:周|课|讲|单元)")
+
+
+def module_number(title):
+    label = _UNIT.match(title.strip()) or _ZH_UNIT.match(title.strip())
+    return int(label[1]) if label else None
+
+
 def match_module(modules, midnight, number):
+    # A named teaching week is stronger evidence than a submission due that day.
+    # Module numbering can differ from the teaching week, so keep date matching
+    # for courses organized by module, unit or topic.
+    numbered = [row for row in modules if number is not None and module_number(row.title) == number]
+    weeks = [row.id for row in numbered if re.match(r"^(?:week|wk\.?|第\s*\d+\s*周)", row.title.strip(), re.I)]
+    if len(weeks) == 1:
+        return weeks[0]
     if midnight:
         dated = [row.id for row in modules if any(
             due and midnight <= due < midnight + timedelta(days=1) for due in row.dates)]
         if len(dated) == 1:
             return dated[0]
-    numbered = [row.id for row in modules if (label := re.match(
-        r"^(?:module|week|session|unit)\s*(\d+)\b", row.title.strip(), re.I)) and int(label[1]) == number]
-    return numbered[0] if len(numbered) == 1 else None
+    return numbered[0].id if len(numbered) == 1 else None
 
 
 def context(course_id, module_id, midnight, number, db):
@@ -25,8 +39,7 @@ def context(course_id, module_id, midnight, number, db):
     if module_id and module_id not in choices:
         raise UseCaseError("invalid", "Choose a module from this course.")
     selected = match_module(modules, midnight, number) if module_id is None else module_id or None
-    label = re.match(r"^(?:module|week|session|unit)\s*(\d+)\b", choices.get(selected, "").strip(), re.I)
-    topic = int(label[1]) if label else None
+    topic = module_number(choices[selected]) if selected else (number if module_id is None else None)
     rows = db.execute(sources_query(course_id, selected, topic)).all()
     docs = {row.id: row.title for row in rows[:12]}
     samples = {key: [] for key in docs}

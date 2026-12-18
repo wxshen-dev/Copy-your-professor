@@ -39,6 +39,138 @@ def test_announced_move_and_break():
     assert resolve_notice(original, [("Session 3 rescheduled", 2, "October 3")])[:5] == original
 
 
+def test_notices_target_the_meeting_date_when_numbers_repeat():
+    monday = (1, date(2031, 1, 6), time(9), time(11), 1)
+    wednesday = (1, date(2031, 1, 8), time(9), time(11), 1)
+    cancellation = ("Week 1 cancelled on Jan 6", 12, "No class on January 6")
+    assert resolve_notice(monday, [cancellation], unique_number=False) is None
+    assert resolve_notice(wednesday, [cancellation], unique_number=False)[:5] == wednesday
+    assert resolve_notice(monday, [("No class on Jan 6, 2030", 13, "")])[:5] == monday
+    move = ("Lecture 1 moved to 2031-01-07", 14, "January 7, 2031 14:00–15:00")
+    assert resolve_notice(monday, [move], unique_number=False)[:5] == monday
+    assert resolve_notice(monday, [move])[1:4] == (date(2031, 1, 7), time(14), time(15))
+
+
+def test_multiple_meeting_days_and_explicit_times_without_term():
+    rows = list(meetings("""Lectures Mon & Wed 09:00-10:15
+Lab Fridays 14:00 to 16:00
+Week 1: Mon, Jan 6
+Week 1: Wed, Jan 8
+Week 1: Friday, Jan 10
+Week 2: Jan 14
+Week 2: Jan 15 Due by 09:00
+Week 3: Jan 20 10:00-11:00
+Week 4: Jan 27 09:00-10:00 or 12:00-14:00""", "Winter 2031"))
+    assert rows == [
+        (date(2031, 1, 6), time(9), time(10, 15), 1),
+        (date(2031, 1, 8), time(9), time(10, 15), 1),
+        (date(2031, 1, 10), time(14), time(16), 1),
+        (date(2031, 1, 20), time(10), time(11), 3),
+    ]
+    assert list(meetings("""Lecture #3: 2032-02-04 11:00-12:15
+Session 5
+March 4, 2032 9am – 11am
+Unit 8: 03/22/2032 12:30-14:00
+03/23/2032 10 am - 11 am
+Week 9: March 24 12:30-14:00""", "")) == [
+        (date(2032, 2, 4), time(11), time(12, 15), 3),
+        (date(2032, 3, 4), time(9), time(11), 5),
+        (date(2032, 3, 22), time(12, 30), time(14), 8),
+    ]
+    assert not list(meetings("Classes Mon 9am-10am\nClasses Mon 3pm-4pm\n1 Jan 6", "2031"))
+
+
+def test_cross_course_schedule_and_map_share_actual_class_dates(client, database):
+    from app.persistence.models import KnowledgePoint
+
+    _, sessions = database
+    with sessions() as db:
+        ids = []
+        for title in ("Ceramics", "Sound design"):
+            course = Course(name=title, code="ART 2020", term="Winter 2031")
+            db.add(course)
+            db.flush()
+            cid = course.id
+            syllabus = Material(course_id=cid, title="Welcome", source_kind="canvas_html",
+                                status="ready", storage_path=f"welcome/{cid}", content_sha256="a"*64, byte_size=90)
+            db.add(syllabus)
+            db.flush()
+            db.add(CanvasResource(course_id=cid, resource_type="syllabus", external_id="1",
+                                  title="Welcome", status="ready", material_id=syllabus.id))
+            for i, text in enumerate(("Lecture #1", "January 6 10:00-11:00",
+                                      "Lecture #2", "January 8, 2031 11:00-12:00"), 1):
+                db.add(SourcePassage(material_id=syllabus.id, locator_kind="html_block", locator_index=i, text=text))
+            for i, label in enumerate(("Lecture #01", "第2讲"), 1):
+                module = CourseModule(course_id=cid, external_id=i, position=i, title=f"{label}: {title}")
+                doc = Material(course_id=cid, title=title, source_kind="pdf", status="ready",
+                               storage_path=f"notes/{cid}/{i}", content_sha256=str(i)*64, byte_size=40)
+                db.add_all([module, doc])
+                db.flush()
+                passage = SourcePassage(material_id=doc.id, locator_kind="pdf_page", locator_index=1, text=f"{title} {i}")
+                file = CanvasResource(course_id=cid, resource_type="files", external_id=str(i),
+                                      title=title, status="ready", material_id=doc.id)
+                db.add_all([file, passage])
+                db.flush()
+                db.add(ModuleItem(module_id=module.id, external_id=i, canvas_resource_id=file.id,
+                                  position=1, title=title, item_type="File"))
+                db.add(KnowledgePoint(course_id=cid, source_passage_id=passage.id, title=f"Concept {i}", summary=title))
+            db.add(KnowledgePoint(course_id=cid, source_passage_id=passage.id, title="Saved lesson", summary=title,
+                                  reference_key="review:2031-01-06:studio"))
+            ids.append(cid)
+        db.commit()
+    for cid, name in zip(ids, ("Ceramics", "Sound design")):
+        slots = client.get(f"/class-schedule?course_id={cid}").json()["slots"]
+        assert [slot["module_title"] for slot in slots] == [f"Lecture #01: {name}", f"第2讲: {name}"]
+        assert all(s["source"] == "syllabus" for s in slots)
+        for i, slot in enumerate(slots, 1):
+            ctx = client.get(f"/courses/{cid}/class-context?module_id={slot['module_id']}").json()
+            assert f"{name} {i}" in ctx["background"] and len(ctx["sources"]) == 1
+        graph = client.get(f"/courses/{cid}/graph?weeks=true").json()
+        titles = {node["id"]: node["title"] for node in graph["nodes"]}
+        assert {node["summary"] for node in graph["nodes"]} == {name}
+        assert [(w["day"], [titles[k] for k in w["ids"]]) for w in graph["weeks"]] == [
+            ("2031-01-06", ["Saved lesson"]), ("2031-01-08", ["Concept 2"])]
+
+
+def test_week_materials_without_modules_are_scoped_to_course_and_week(client, database):
+    _, sessions = database
+    with sessions() as db:
+        courses = [Course(name=name) for name in ("Robotics", "Dance")]
+        db.add_all(courses)
+        db.flush()
+        for c in courses:
+            for i, title in enumerate(("Week 3: Studio", "Week 30", "Week 3 cancelled", "Week 3 quiz")):
+                doc = Material(course_id=c.id, title=title, source_kind="canvas_html", status="ready",
+                               storage_path=f"posts/{c.id}/{i}", content_sha256=str(i)*64, byte_size=30)
+                db.add(doc)
+                db.flush()
+                db.add_all([SourcePassage(material_id=doc.id, locator_kind="html_block", locator_index=1, text=c.name),
+                            CanvasResource(course_id=c.id, resource_type="announcements", external_id=str(i),
+                                           title=title, status="ready", material_id=doc.id)])
+        cid = courses[0].id
+        db.commit()
+    path = f"/courses/{cid}/class-context"
+    result = client.get(path + "?number=3").json()
+    assert result["module_id"] is None and result["background"] == "Week 3: Studio\nRobotics"
+    assert client.get(path).json()["background"] == ""
+    assert client.get(path + "?number=4").json()["background"] == ""
+
+
+def test_week_title_outranks_an_unrelated_deadline():
+    from types import SimpleNamespace
+    from datetime import datetime
+    from app.services.class_context import match_module
+
+    midnight = datetime(2031, 1, 6)
+    previous = SimpleNamespace(id=1, title="Week 3", dates=[midnight])
+    current = SimpleNamespace(id=2, title="Week #04", dates=[])
+    assert match_module([previous, current], midnight, 4) == 2
+    assert match_module([previous, current], None, None) is None
+    current.title = "Module 4"
+    assert match_module([previous, current], midnight, 4) == 1
+    assert match_module([current, current], None, 4) is None
+
+
 @pytest.mark.parametrize("n", [10, 100])
 def test_class_context_budget(client, database, n):
     engine, sessions = database
@@ -54,7 +186,7 @@ def test_class_context_budget(client, database, n):
                          storage_path=f"test/{i}", content_sha256="a"*64, byte_size=50) for i,c in enumerate(courses)]
         db.add_all(docs)
         db.flush()
-        db.add_all(SourcePassage(material_id=d.id, locator_kind="page", locator_index=1,
+        db.add_all(SourcePassage(material_id=d.id, locator_kind="pdf_page", locator_index=1,
                    text="Course schedule: Fridays 10:00am – 11:50am PST\n09/04 1 Welcome") for d in docs)
         readings = [Material(course_id=cid, title=title, source_kind="pdf", status="ready",
                              storage_path=f"read/{i}", content_sha256="b"*64, byte_size=40)
@@ -62,7 +194,7 @@ def test_class_context_budget(client, database, n):
         readings[-1].is_current = False
         db.add_all(readings)
         db.flush()
-        db.add_all(SourcePassage(material_id=d.id, locator_kind="page", locator_index=1,
+        db.add_all(SourcePassage(material_id=d.id, locator_kind="pdf_page", locator_index=1,
                    text=f"{d.title} details teacher@example.org") for d in readings)
         files = [CanvasResource(course_id=cid, resource_type="pages" if i==0 else "files",
                  title=d.title, external_id=str(i), status="ready", material_id=d.id,
@@ -121,7 +253,7 @@ def test_schedule_only_offers_course_canvas(client, database, monkeypatch):
         db.add(doc)
         db.flush()
         db.add_all([CanvasLink(course_id=course.id, external_course_id=175),
-                    SourcePassage(material_id=doc.id, locator_kind="page", locator_index=1,
+                    SourcePassage(material_id=doc.id, locator_kind="pdf_page", locator_index=1,
                                   text="Course schedule: Fridays 10:00am – 11:50am PST\n09/04 1 Intro\n09/18 3 Studio")])
         cid = course.id
         db.commit()
