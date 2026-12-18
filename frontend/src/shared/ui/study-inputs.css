@@ -1,0 +1,28 @@
+.study-dialog {width:min(610px,95vw);max-height:88dvh;overflow:auto;border:1px solid var(--border);background:var(--paper);border-radius:10px;color:var(--ink);padding:20px;font-size:14px}
+.study-dialog::backdrop{background:rgb(14 31 24 / .34)}
+.study-dialog>header,.study-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.study-dialog>header{justify-content:space-between;margin-bottom:14px}
+.study-dialog h2{font-size:18px;margin:0}
+.study-dialog :is(button,select,input[type=search],textarea),.study-row :is(button,select),.class-compose textarea,.study-btn{border:1px solid var(--border);background:var(--paper);color:var(--ink);border-radius:5px;min-height:34px;padding:7px 10px;max-width:100%;font:inherit;font-size:13px}
+.study-dialog button,.study-row button,.study-btn{font-weight:600;cursor:pointer}
+.study-dialog button.primary,.study-row button.primary,.study-btn.primary{background:var(--green);color:white;border-color:var(--green)}
+.study-dialog p,.study-dialog small,.class-compose small{line-height:1.55;color:var(--muted);font-size:13px}
+.study-dialog textarea,.class-compose textarea{width:100%;resize:vertical;min-height:80px;max-height:24vh;line-height:1.5}
+.study-choices,.study-preview{margin:12px 0;overflow:auto;max-height:32dvh;overflow-wrap:anywhere}
+.study-choices label{display:flex;height:42px;align-items:center;gap:8px;border-bottom:1px solid var(--border)}
+.study-choices span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.study-picker input[type=search]{min-width:100px;flex:1}
+.study-choices input,.class-compose input,.class-review input{accent-color:var(--green)}
+.study-preview article{padding:10px 0;border-bottom:1px solid var(--border)}
+.study-preview p{margin:4px 0}
+.study-row button:disabled,.study-dialog button:disabled{opacity:.55;cursor:default}
+.study-row button:hover:not(:disabled):not(.primary),.study-dialog button:hover:not(:disabled):not(.primary){background:#eef4ef}
+.study-dialog [role=alert],.class-compose [role=alert],.class-review [role=alert]{color:#953b26}
+.study-dialog footer{padding-top:12px}
+.study-dialog footer button:last-child,.study-row .push{margin-left:auto}
+
+.study-picker .study-choices label{min-width:0;white-space:normal}
+.study-picker .study-choices span{min-width:0;white-space:normal;line-height:1.4;overflow-wrap:anywhere}
+.study-picker .study-choices input{flex:none}
+.study-picker .source-name{margin:0;min-height:2.9em;max-height:2.9em;overflow:auto;overflow-wrap:anywhere;font-size:12px}
+.study-dialog input[type=file]{min-width:0;max-width:100%}

@@ -3,7 +3,7 @@ export type Lecture = {
   course_id: number;
   status: "running" | "paused" | "ended";
   mode: "captions_only" | "discussion_support";
-  origin: "microphone" | "fixture";
+  origin: "microphone" | "fixture" | "manual";
   provider: "codex_cli" | "claude_cli" | null;
   permission_confirmed: boolean;
   started_at: string;
@@ -28,9 +28,11 @@ export type TranscriptSegment = {
 export type DiscussionQuestion = {
   id: number;
   lecture_id: number;
-  segment_id: number;
+  segment_id: number | null;
   question_text: string;
   status: "needs_answer" | "answering" | "answered" | "failed";
+  answer_zh: string | null;
+  explanation_en: string | null;
   answer_en: string | null;
   explanation_zh: string | null;
   evidence_status: string | null;

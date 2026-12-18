@@ -1,0 +1,260 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { FullName } from "../../shared/ui/FullName";
+import { classTopic } from "./classTopic";
+import { WeekSchedule, current } from "./WeekSchedule";
+import { CalendarDays, Files, Plus } from "lucide-react";
+import { api, type Course } from "../../shared/api";
+import { type ClassSlot, type ClassContext } from "../../shared/api/live";
+import { useLanguage } from "../../shared/ui/Language";
+
+export type SetupProps = {
+  onSelect: (slot: ClassSlot) => void;
+  slot?: ClassSlot;
+  week: number | null;
+  refresh: () => void;
+  changeWeek: (day: number | null) => void;
+  slots: ClassSlot[];
+  error: string;
+};
+// Changing the course resets both the timetable and any selected class.
+export function ClassroomSchedule({
+  course,
+  children,
+}: {
+  course: Course | null;
+  children: (props: SetupProps) => ReactNode;
+}) {
+  const { t } = useLanguage();
+  const [revision, reload] = useState(0);
+  const [week, changeWeek] = useState<number | null>(null);
+  const [chosen, choose] = useState<ClassSlot>();
+  const [slots, setSlots] = useState<ClassSlot[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!course) return;
+    let valid = true;
+    setError("");
+    api
+      .classSchedule(course.id)
+      .then(({ slots }) => {
+        if (!valid) return;
+        const now = Date.now();
+        const ordered = slots
+          .filter((s) => s.course_id === course.id)
+          .sort((a, b) => a.start.localeCompare(b.start));
+        const match =
+          ordered.find((s) => current(s, now)) ??
+          ordered.find((s) => Date.parse(s.start) > now) ??
+          ordered.at(-1);
+        choose(match);
+        changeWeek(null);
+        setSlots(ordered);
+      })
+      .catch((e) => {
+        if (valid) {
+          choose(undefined);
+          setSlots([]);
+          setError(e.message);
+        }
+      });
+    return () => {
+      valid = false;
+    };
+  }, [course, revision]);
+  if (course && !slots)
+    return <p role="status">{t("Checking class times…", "正在核对课表…")}</p>;
+  return (
+    <>
+      {children({
+        slots: slots ?? [],
+        week,
+        changeWeek,
+        refresh: () => reload((n) => n + 1),
+        slot: chosen,
+        onSelect: choose,
+        error,
+      })}
+    </>
+  );
+}
+
+export function ClassSetup({
+  course,
+  onSelect,
+  slots,
+  slot,
+  week,
+  changeWeek,
+  refresh,
+  error,
+  disabled,
+  onLoading,
+  onReady,
+  brief,
+  open,
+  children,
+}: SetupProps & {
+  children: ReactNode;
+  course: Course;
+  disabled: boolean;
+  onLoading: (loading: boolean) => void;
+  onReady: (body: string) => void;
+  brief: string;
+  open: () => void;
+}) {
+  const { t } = useLanguage();
+  const [now, setNow] = useState(Date.now);
+  const [data, setData] = useState<ClassContext>();
+  const [issue, setIssue] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  const label = (s: ClassSlot) =>
+    new Date(s.start).toLocaleString(t("en-US", "zh-CN"), {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }) +
+    (s.end
+      ? " – " +
+        new Date(s.end).toLocaleTimeString(t("en-US", "zh-CN"), {
+          hour: "numeric",
+          minute: "2-digit",
+        })
+      : "");
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    let valid = true;
+    onLoading(true);
+    setLoading(true);
+    setIssue("");
+    onReady("");
+    api
+      .classContext(course.id, slot)
+      .then((v) => {
+        if (valid) {
+          setData(v);
+          onReady(v.background);
+        }
+      })
+      .catch((e) => {
+        if (valid) setIssue(e.message);
+      })
+      .finally(() => {
+        if (valid) {
+          onLoading(false);
+          setLoading(false);
+        }
+      });
+    return () => {
+      valid = false;
+    };
+  }, [course.id, slot, retry, onLoading, onReady]);
+  const moduleId =
+    slot?.module_id ?? (loading || issue ? null : data?.module_id);
+  const moduleName = data?.modules.find((m) => m.id === moduleId)?.title;
+  const same = !issue && data && brief === data.background;
+  const heading =
+    slot?.module_title ||
+    moduleName ||
+    (slot
+      ? t("Class ", "课堂 ") + slot.number
+      : t("Course overview", "课程概览"));
+  function replaceContext(action: () => void) {
+    if (
+      !same &&
+      brief &&
+      !window.confirm(
+        t(
+          "Replace your edited background with the new class materials?",
+          "确定用新课堂资料替换已编辑的背景吗？",
+        ),
+      )
+    )
+      return;
+    action();
+  }
+  return (
+    <>
+      <section className="session-setup panel">
+        <div className="setup-title">
+          <div className="schedule-line">
+            <CalendarDays size={17} />
+            <strong>
+              {slot
+                ? t("Week " + slot.number, "第 " + slot.number + " 周")
+                : t("Class", "课堂")}
+            </strong>
+            {slot && <span>{label(slot)}</span>}
+            {slot?.source === "announcement" && (
+              <small>{t("Rescheduled", "已调课")}</small>
+            )}
+          </div>
+          <div className="class-subject">
+            <FullName
+              name={heading}
+              display={classTopic(heading, slot?.number)}
+            />
+          </div>
+        </div>
+        <div className="context-line">
+          <Files size={16} />
+          <strong>{t("Class background", "课堂背景")}</strong>
+          <button disabled={loading} className="study-btn" onClick={open}>
+            <Plus size={14} />
+            {t("Review or add", "查看或补充")}
+          </button>
+          {issue ? (
+            <span role="alert">
+              <button
+                className="context-retry"
+                title={issue}
+                aria-label={
+                  t("Retry loading class background", "重试加载课堂背景") +
+                  " · " +
+                  issue
+                }
+                onClick={() => replaceContext(() => setRetry((n) => n + 1))}
+              >
+                {t("Load failed · Retry", "加载失败 · 重试")}
+              </button>
+            </span>
+          ) : (
+            <span role="status">
+              {loading
+                ? t("Loading…", "载入中…")
+                : brief
+                  ? same
+                    ? t(
+                        (data.more ? "First " : "") +
+                          data.sources.length +
+                          (data.sources.length === 1
+                            ? " excerpt"
+                            : " excerpts"),
+                        (data.more ? "前 " : "") +
+                          data.sources.length +
+                          " 份节选",
+                      )
+                    : t("Customized", "已补充")
+                  : t("No excerpts", "暂无节选")}
+            </span>
+          )}
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {children}
+      </section>
+      <WeekSchedule
+        {...{ slots, slot, week, changeWeek, now, disabled }}
+        course={course}
+        select={(s) => replaceContext(() => onSelect(s))}
+        refresh={refresh}
+        modified={!!brief && !same}
+      />
+    </>
+  );
+}
