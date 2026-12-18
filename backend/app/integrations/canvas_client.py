@@ -88,7 +88,8 @@ class CanvasClient:
         raise CanvasError(None, "Canvas pagination exceeded 50 pages")
 
     def courses(self) -> list[dict]:
-        return list(self.pages("/api/v1/courses", enrollment_type="student", per_page=100))
+        return list(self.pages("/api/v1/courses", enrollment_type="student", per_page=100,
+                               **{"include[]": ["term"]}))
 
     def assignments(self, course_id: int) -> list[dict]:
         items = list(self.pages(f"/api/v1/courses/{course_id}/assignments",

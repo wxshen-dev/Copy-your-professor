@@ -110,7 +110,9 @@ def test_canvas_metadata_sync_is_idempotent_and_preserves_module_references() ->
             assert "Authorization" not in request.headers
             return httpx.Response(200, content=file_body[0])
         if path == "/api/v1/courses":
-            return httpx.Response(200, json=[{"id": 10, "name": "Fixture Research Methods", "course_code": "FIX10"}])
+            assert "term" in request.url.params.get_list("include[]")
+            return httpx.Response(200, json=[{"id": 10, "name": "Fixture Research Methods", "course_code": "FIX10",
+                                              "term": {"name": "Spring 2027"}}])
         if path == "/api/v1/courses/10/modules":
             return httpx.Response(200, json=[
                 {"id": 1, "name": "Week 1", "position": 1, "items": [{"id": 101, "position": 1, "type": "File", "content_id": 900, "title": "Reading", "html_url": "https://canvas.test/courses/10/files/900"}]},
@@ -148,6 +150,7 @@ def test_canvas_metadata_sync_is_idempotent_and_preserves_module_references() ->
             imported = client.post("/canvas/courses/10/import")
             assert imported.status_code == 200 and imported.json()["created"] is True
             course_id = imported.json()["course_id"]
+            assert client.get(f"/courses/{course_id}").json()["term"] == "Spring 2027"
             assert client.post("/canvas/courses/10/import").json() == {"course_id": course_id, "created": False}
             first = client.post(f"/canvas/courses/{course_id}/sync")
             assert first.status_code == 200, first.text

@@ -30,7 +30,10 @@ def import_course(external_id, canvas, db):
     if existing:
         return {"course_id": existing.course_id, "created": False}
     source = matches[0]
-    course = Course(name=str(source.get("name") or "Canvas course")[:200], code=str(source.get("course_code") or "")[:40] or None)
+    term = source.get("term")
+    course = Course(name=str(source.get("name") or "Canvas course")[:200],
+                    code=str(source.get("course_code") or "")[:40] or None,
+                    term=(str(term.get("name") or "").strip()[:80] or None) if isinstance(term, dict) else None)
     try:
         db.add(course)
         db.flush()
