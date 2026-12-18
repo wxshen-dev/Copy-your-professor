@@ -10,6 +10,7 @@ from app.core.errors import UseCaseError
 from app.persistence.database import get_db
 from app.api.canvas import router as canvas_router
 from app.api.candidates import router as candidate_router
+from app.api.study_ai import router as study_ai_router
 from app.api.graph import router as graph_router
 from app.api.lens import router as lens_router
 from app.api.live import router as live_router
@@ -44,6 +45,7 @@ app.include_router(study_router)
 app.include_router(mock_exam_router)
 app.include_router(canvas_router)
 app.include_router(graph_router)
+app.include_router(study_ai_router)
 app.include_router(lens_router)
 app.include_router(candidate_router)
 app.include_router(live_router)
