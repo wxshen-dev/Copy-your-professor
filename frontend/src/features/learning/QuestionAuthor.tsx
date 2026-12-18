@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useLanguage } from "../../shared/ui/Language";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   api,
   type ManualQuestionInput,
@@ -7,12 +8,16 @@ import {
 } from "../../shared/api";
 
 export function QuestionAuthor({
+  children,
   courseId,
   onCreated,
 }: {
+  children?: ReactNode;
   courseId: number;
   onCreated: (question: PracticeQuestion) => void;
 }) {
+  const { t } = useLanguage();
+
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<StudyOption[]>([]);
   const [title, setTitle] = useState("");
@@ -80,15 +85,20 @@ export function QuestionAuthor({
 
   return (
     <section className="panel practice-author">
-      <button type="button" onClick={() => void show()}>
-        {open ? "Close editor" : "Create question"}
-      </button>
+      <div className="practice-author-tools">
+        {open ? <strong>{t("Create question", "创建题目")}</strong> : children}
+        <button
+          className={open ? undefined : "primary"}
+          type="button"
+          onClick={() => void show()}
+        >
+          {open
+            ? t("Close editor", "关闭编辑")
+            : t("Create question", "创建题目")}
+        </button>
+      </div>
       {open && (
         <form onSubmit={(event) => void save(event)}>
-          <p>
-            Student-authored practice. Your criteria apply to this question
-            only.
-          </p>
           {error && (
             <div className="error-banner" role="alert">
               {error}
@@ -96,13 +106,15 @@ export function QuestionAuthor({
           )}
           {!options.length ? (
             <p>
-              Add a source-linked concept in Knowledge before writing a
-              question.
+              {t(
+                "Add a source-linked concept in Knowledge before writing a question.",
+                "请先在知识地图中添加有出处的概念。",
+              )}
             </p>
           ) : (
             <>
               <label>
-                Question type
+                {t("Question type", "题型")}
                 <select
                   value={kind}
                   onChange={(event) =>
@@ -112,13 +124,15 @@ export function QuestionAuthor({
                     )
                   }
                 >
-                  <option value="recall">Recall</option>
-                  <option value="comparison">Comparison</option>
-                  <option value="case">Case application</option>
+                  <option value="recall">{t("Recall", "回忆")}</option>
+                  <option value="comparison">{t("Comparison", "比较")}</option>
+                  <option value="case">
+                    {t("Case application", "案例应用")}
+                  </option>
                 </select>
               </label>
               <label>
-                Title
+                {t("Title", "标题")}
                 <input
                   required
                   maxLength={240}
@@ -127,7 +141,7 @@ export function QuestionAuthor({
                 />
               </label>
               <label>
-                Question prompt
+                {t("Question prompt", "题干")}
                 <textarea
                   required
                   rows={4}
@@ -136,11 +150,11 @@ export function QuestionAuthor({
                   onChange={(event) => setPrompt(event.target.value)}
                 />
               </label>
-              <h3>Reasoning criteria</h3>
+              <h3>{t("Reasoning criteria", "推理标准")}</h3>
               {criteria.map((item, index) => (
                 <div className="practice-author-criterion" key={index}>
                   <label>
-                    Source concept
+                    {t("Source concept", "来源概念")}
                     <select
                       value={item.concept_id}
                       onChange={(event) =>
@@ -164,7 +178,7 @@ export function QuestionAuthor({
                     </select>
                   </label>
                   <label>
-                    Step to check
+                    {t("Step to check", "待检查步骤")}
                     <textarea
                       required
                       rows={2}
@@ -190,7 +204,7 @@ export function QuestionAuthor({
                         )
                       }
                     >
-                      Remove step
+                      {t("Remove step", "移除步骤")}
                     </button>
                   )}
                 </div>
@@ -206,7 +220,7 @@ export function QuestionAuthor({
                     ])
                   }
                 >
-                  Add step
+                  {t("Add step", "添加步骤")}
                 </button>
                 <button
                   className="primary"
@@ -214,14 +228,17 @@ export function QuestionAuthor({
                     busy || (kind === "comparison" && criteria.length < 2)
                   }
                 >
-                  Save question
+                  {t("Save question", "保存题目")}
                 </button>
               </div>
-              <small>
-                Each criterion must use a different course concept. Sources are
-                linked automatically; they can be inspected after an answer is
-                submitted.
-              </small>
+              {criteria.length > 1 && (
+                <small>
+                  {t(
+                    "Use a different concept for each criterion.",
+                    "每项标准对应不同概念。",
+                  )}
+                </small>
+              )}
             </>
           )}
         </form>

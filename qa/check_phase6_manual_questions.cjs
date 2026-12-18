@@ -35,11 +35,11 @@ async function main() {
     await author.getByRole("button", { name: "Create question" }).waitFor();
     await page.locator(".practice-kind").getByText(kind.toUpperCase(), { exact: false }).waitFor();
     await page.getByText(`Explain the ${kind} reasoning using your course source.`).waitFor();
-    await page.getByRole("heading", { name: "Reasoning steps" }).waitFor({ state: "detached" });
+    await page.getByRole("heading", { name: "Self-check · Student criteria" }).waitFor({ state: "detached" });
     await page.screenshot({ path: path.join(output, `practice_manual_${kind}_before.png`) });
     await page.getByLabel("Your answer").fill(`My own ${kind} answer to the course question.`);
     await page.getByRole("button", { name: "Submit and reveal rubric" }).click();
-    await page.getByRole("heading", { name: "Reasoning steps" }).waitFor();
+    await page.getByRole("heading", { name: "Self-check · Student criteria" }).waitFor();
     const count = await page.getByRole("checkbox").count();
     if (count !== (kind === "recall" ? 1 : 2)) throw new Error(`${kind} rubric step count ${count}`);
     await page.getByRole("checkbox").first().check();
@@ -60,7 +60,7 @@ async function main() {
   const otherCourse = await otherResponse.json();
   await page.evaluate((id) => localStorage.setItem("cyp_course_id", String(id)), otherCourse.id);
   await page.reload();
-  await page.getByText("No practice-ready question yet", { exact: false }).waitFor();
+  await page.getByText("No questions", { exact: false }).waitFor();
   if (errors.length) throw new Error(errors.join("; "));
   await browser.close();
   console.log(`Manual recall/comparison/case creation, submission, persistence and isolation passed: ${output}`);

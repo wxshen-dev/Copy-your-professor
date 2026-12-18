@@ -160,8 +160,47 @@
   padding-left: 17px;
   font-size: 12px;
 }
+.practice-aside:only-child {
+  grid-column: 1 / -1;
+}
+.practice-author-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.practice-author-tools strong {
+  margin-right: auto;
+}
+.content:has(.practice-aside:only-child) {
+  max-width: var(--form-width);
+}
+.practice-author-tools svg {
+  color: var(--green);
+}
+.practice-author-tools button {
+  min-height: 36px;
+}
+.practice-author:has(form) .practice-author-tools {
+  justify-content: flex-end;
+}
+
+.practice-author form {
+  max-height: max(320px, calc(100dvh - 235px));
+  overflow: auto;
+  padding-inline: 4px;
+}
 .practice-empty {
-  padding: 18px 0;
+  margin-top: 14px;
+}
+@media (max-width: 530px) {
+  .practice-author:not(:has(form)) .practice-author-tools strong {
+    flex: 1 1 78%;
+  }
+  .practice-author:not(:has(form)) .practice-author-tools :is(a, button) {
+    flex: 1;
+  }
 }
 .practice-author > p,
 .practice-author small {
@@ -202,6 +241,7 @@
 }
 .practice-author-actions {
   display: flex;
+  justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
   margin: 12px 0;
