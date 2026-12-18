@@ -452,6 +452,43 @@ async function main() {
       );
       console.log("weekly", width, "OK");
     }
+    // Short lessons should shrink the paper, never the viewport or its controls.
+    data = fixture(6, 2);
+    data.groups[0].subtitle = "What is the main question?";
+    data.weeks = [[1, 2], [1, 3], [1, 3, 5], [1, 2, 3, 5], [1]].map(
+      (ids, i) => ({ day: "2026-03-0" + (i + 1), ids }),
+    );
+    await page.setViewportSize({ width: 1920, height: 911 });
+    await page.goto(url + "/knowledge");
+    await atlas.waitFor();
+    const tabs = page.locator(".week-nav button[aria-pressed]");
+    const bounds = await atlas.boundingBox();
+    for (const [index, lesson] of data.weeks.entries()) {
+      await tabs.nth(index + 1).click();
+      assert.equal(await page.locator(".graph-node").count(), lesson.ids.length);
+      assert.deepEqual(await atlas.boundingBox(), bounds);
+      const { offset, gaps } = await atlas.evaluate((el) => {
+        const box = (item) => item.getBoundingClientRect();
+        const lanes = Array.from(el.querySelectorAll(".study-lane"), box);
+        const cards = Array.from(el.querySelectorAll(".graph-node"), box);
+        const bottom = (items) => Math.max(...items.map((r) => r.bottom));
+        return {
+          offset: lanes[0].top - box(el).top - (box(el).bottom - bottom(lanes)),
+          gaps: lanes.map((lane) => {
+            const notes = cards.filter((r) => r.x >= lane.x && r.x < lane.right);
+            return lane.bottom - bottom(notes);
+          }),
+        };
+      });
+      assert.ok(Math.abs(offset) <= 1, "center short boards");
+      assert.ok(gaps.every((gap) => gap >= 10 && gap <= 24), "trim lane tails");
+      if (index === 0)
+        assert.match(
+          await page.locator(".atlas-footer").innerText(),
+          /2 concepts · 1 link\b/,
+        );
+    }
+    console.log("Sparse lessons, mixed column lengths and toolbar stability OK");
     // Saved lessons have distinct IDs even for identical titles.
     data = fixture(4);
     data.nodes[1].review_scope = "overview";

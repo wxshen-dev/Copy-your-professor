@@ -690,8 +690,9 @@ export function CourseMap({
       <div className="atlas-footer">
         <span role="status">
           {filtering ? matchIds.size + " / " : ""}
-          {layout.stations.length} {t("concepts", "个概念")} · {edges.length}{" "}
-          {t("links", "条联系")}
+          {layout.stations.length}{" "}
+          {t(layout.stations.length === 1 ? "concept" : "concepts", "个概念")} ·{" "}
+          {edges.length} {t(edges.length === 1 ? "link" : "links", "条联系")}
         </span>
         {week && (
           <div className="week-legend">
