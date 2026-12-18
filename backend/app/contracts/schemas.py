@@ -26,10 +26,15 @@ class CoursePage(BaseModel):
     offset: int
 
 
+class DisplayPreference(BaseModel):
+    display_language: Literal["en", "bilingual", "zh"]
+
+
 class LocalSettingRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     tutor_language: Literal["zh", "en"]
+    display_language: Literal["en", "bilingual", "zh"] = "en"
     practice_language: Literal["zh", "en"]
     daily_budget_minutes: int = Field(ge=15, le=1440)
     classroom_mode: Literal["off", "captions_only"]

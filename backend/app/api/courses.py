@@ -10,6 +10,7 @@ from app.contracts.schemas import (
     CoursePage,
     CourseRead,
     LocalSettingRead,
+    DisplayPreference,
     ProviderCheckRequest,
     ProviderCheckResult,
 )
@@ -54,9 +55,14 @@ def inference_status() -> dict[str, object]:
     return course_service.inference_status()
 
 
+@router.patch("/settings", response_model=LocalSettingRead)
+def update_display(payload: DisplayPreference, db: Session = Depends(get_db)) -> object:
+    return course_service.update_local_settings(db, payload.model_dump())
+
+
 @router.put("/settings", response_model=LocalSettingRead)
 def update_settings(payload: LocalSettingRead, db: Session = Depends(get_db)) -> object:
-    return course_service.update_local_settings(db, payload.model_dump())
+    return course_service.update_local_settings(db, payload.model_dump(exclude_unset=True))
 
 
 @router.post("/settings/providers/test", response_model=ProviderCheckResult)

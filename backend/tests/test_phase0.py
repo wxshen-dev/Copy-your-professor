@@ -103,3 +103,12 @@ def test_course_list_has_fixed_query_count(client: TestClient, database: tuple[o
         assert (first_count, second_count) == (2, 2)
     finally:
         event.remove(engine, "before_cursor_execute", count_sql)
+
+
+def test_display_preference_preserves_other_settings(client):
+    previous = client.get("/settings").json()
+    for language in ("zh", "bilingual", "en"):
+        response = client.patch("/settings", json={"display_language": language})
+        assert response.status_code == 200
+        assert client.get("/settings").json() == {**previous, "display_language": language}
+    assert client.patch("/settings", json={"display_language": "other"}).status_code == 422
