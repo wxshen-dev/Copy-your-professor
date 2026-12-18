@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 
-from app.persistence.models import KnowledgePoint
+from app.persistence.models import KnowledgePoint, EvidenceRecord, ProfessorSignal
 from test_phase1 import client, database  # noqa: F401 — shared isolated PostgreSQL fixtures
 
 
@@ -91,9 +91,20 @@ def test_graph_query_count_stays_fixed_at_10_and_100_nodes(client: TestClient, d
     course_id = client.post("/courses", json={"name": "Graph scale fixture"}).json()["id"]
     material = client.post(f"/courses/{course_id}/materials/text", json={"title": "Source", "text": "A reference paragraph."}).json()
     passage_id = client.get(f"/courses/{course_id}/materials/{material['id']}/passages").json()["items"][0]["id"]
-    with sessions() as db:
-        db.add_all(KnowledgePoint(course_id=course_id, source_passage_id=passage_id, title=f"Concept {i}", summary="Source-linked") for i in range(10))
-        db.commit()
+    def add_batch(start, stop):
+        with sessions() as db:
+            nodes = [KnowledgePoint(course_id=course_id, source_passage_id=passage_id,
+                     title=f"Concept {i}", summary="Source-linked") for i in range(start, stop)]
+            evidence = EvidenceRecord(course_id=course_id, passage_id=passage_id, claim_kind="source_excerpt",
+                                      verification="verified", claim_text="A reference paragraph.")
+            db.add_all([*nodes, evidence])
+            db.flush()
+            db.add_all(ProfessorSignal(course_id=course_id, concept_id=node.id, evidence_id=evidence.id,
+                       signal_type="reading_based", evidence_level="E1", title="Study", rationale="Read")
+                       for node in nodes)
+            db.commit()
+
+    add_batch(0, 10)
     statements: list[str] = []
     def count(_connection, _cursor, statement, _params, _context, _many):
         statements.append(statement)
@@ -101,16 +112,31 @@ def test_graph_query_count_stays_fixed_at_10_and_100_nodes(client: TestClient, d
     try:
         first = client.get(f"/courses/{course_id}/graph")
         count_10 = len(statements)
+        statements.clear()
+        assert client.get(f"/courses/{course_id}/graph?weeks=true").json()["weeks"] == []
+        week_count_10 = len(statements)
         assert first.status_code == 200 and len(first.json()["nodes"]) == 10
         event.remove(engine, "before_cursor_execute", count)
-        with sessions() as db:
-            db.add_all(KnowledgePoint(course_id=course_id, source_passage_id=passage_id, title=f"Concept {i}", summary="Source-linked") for i in range(10, 100))
-            db.commit()
+        add_batch(10, 100)
         statements.clear()
         event.listen(engine, "before_cursor_execute", count)
         second = client.get(f"/courses/{course_id}/graph")
         assert second.status_code == 200 and len(second.json()["nodes"]) == 100
-        assert (count_10, len(statements)) == (5, 5)
+        assert all(n["signal"]["verification"] == "verified" for n in second.json()["nodes"])
+        assert (count_10, len(statements)) == (6, 6)
+        statements.clear()
+        assert client.get(f"/courses/{course_id}/graph?weeks=true").json()["weeks"] == []
+        assert (week_count_10, len(statements)) == (7, 7)
+        from app.persistence.graph_queries import map_signals, week_sources
+        with engine.connect() as conn:
+            query = week_sources(course_id, [n["id"] for n in second.json()["nodes"]])
+            sql = query.compile(engine, compile_kwargs={"literal_binds": True})
+            plan = conn.exec_driver_sql("EXPLAIN (ANALYZE, BUFFERS) " + str(sql)).all()
+            print("Week lookup", plan[0][0], plan[1][0], plan[-1][0])
+        with engine.connect() as conn:
+            query = map_signals(course_id, [n["id"] for n in second.json()["nodes"]])
+            sql = query.compile(engine, compile_kwargs={"literal_binds": True})
+            print("\n".join(r[0] for r in conn.exec_driver_sql("EXPLAIN (ANALYZE, BUFFERS) " + str(sql))))
     finally:
         event.remove(engine, "before_cursor_execute", count)
 
@@ -124,3 +150,27 @@ def test_reference_fixture_is_complete_and_explicitly_unverified() -> None:
     assert fixture["verification"] == "unverified"
     assert all(node["assessment_scope"] == "unknown" for node in fixture["nodes"])
     assert all(node["prototype_explanation"]["core"] and node["prototype_explanation"]["parts"] for node in fixture["nodes"])
+
+
+def test_saved_reviews_keep_lesson_identity_separate_from_course_and_edges(client: TestClient, database) -> None:
+    from app.persistence.models import KnowledgeRelation
+    _, sessions = database
+    cid = client.post("/courses", json={"name": "Saved lessons"}).json()["id"]
+    mid = client.post(f"/courses/{cid}/materials/text", json={"title": "Class", "text": "A class excerpt."}).json()["id"]
+    pid = client.get(f"/courses/{cid}/materials/{mid}/passages").json()["items"][0]["id"]
+    with sessions() as db:
+        entries = [KnowledgePoint(course_id=cid, source_passage_id=pid, title="Same name", summary="Study",
+                                  reference_key=key) for key in (None, "review:overview:q", "review:2025-04-03:q",
+                                                                 "review:2025-04-10:q", "review:bad-date:q")]
+        db.add_all(entries)
+        db.flush()
+        original, summary, lesson, later, other = [n.id for n in entries]
+        db.add(KnowledgeRelation(course_id=cid, source_id=summary, target_id=lesson,
+                                 relation_type="review_link", label="Related lesson"))
+        db.commit()
+    data = client.get(f"/courses/{cid}/graph?weeks=true").json()
+    assert data["weeks"] == [{"day": "2025-04-03", "ids": [lesson]}, {"day": "2025-04-10", "ids": [later]}]
+    assert data["relations"] == []
+    assert data["review_links"] == [{"source_id": summary, "target_id": lesson}]
+    assert {n["id"]: n["review_scope"] for n in data["nodes"]} == {
+        original: None, summary: "overview", lesson: "2025-04-03", later: "2025-04-10", other: None}

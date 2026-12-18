@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
+from app.contracts.study_ai import SavedGuide
 from pydantic import BaseModel, ConfigDict, Field
 from app.contracts.exam import TodayPlanItemRead
 
@@ -162,6 +163,8 @@ class KnowledgeUpdate(BaseModel):
 
 
 class KnowledgeRead(BaseModel):
+    study_guide: SavedGuide | None = None
+    translations: dict[str, dict[str, str]] = Field(default_factory=dict)
     id: int
     course_id: int
     provenance: str

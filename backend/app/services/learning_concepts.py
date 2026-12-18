@@ -7,9 +7,11 @@ from app.persistence.models import ConceptGroup, KnowledgePoint, Material, Sourc
 from app.services.courses import require_course
 
 
-def knowledge_read(concept: KnowledgePoint, source_title: str, material_id: int, locator_kind: str, locator_index: int, source_text: str | None = None) -> KnowledgeRead:
+def knowledge_read(concept: KnowledgePoint, source_title: str, material_id: int, locator_kind: str, locator_index: int, source_text: str | None = None, translations: dict | None = None, guide: dict | None = None) -> KnowledgeRead:
     return KnowledgeRead(
         id=concept.id,
+        translations=translations or {},
+        study_guide=guide,
         course_id=concept.course_id,
         title=concept.title,
         summary=concept.summary,
@@ -100,7 +102,8 @@ def list_concepts(course_id, limit, offset, db):
 
 def get_concept(course_id, concept_id, db):
     row = db.execute(
-        select(KnowledgePoint, Material.title, Material.id, SourcePassage.locator_kind, SourcePassage.locator_index, SourcePassage.text)
+        select(KnowledgePoint, Material.title, Material.id, SourcePassage.locator_kind, SourcePassage.locator_index, SourcePassage.text,
+               KnowledgePoint.study_translations, KnowledgePoint.study_guide)
         .join(SourcePassage, SourcePassage.id == KnowledgePoint.source_passage_id)
         .join(Material, Material.id == SourcePassage.material_id)
         .where(KnowledgePoint.course_id == course_id, KnowledgePoint.id == concept_id)

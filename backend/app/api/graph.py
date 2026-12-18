@@ -10,8 +10,8 @@ router = APIRouter(prefix="/courses/{course_id}")
 
 
 @router.get("/graph")
-def get_graph(course_id: int, limit: int = Query(250, ge=1, le=250), db: Session = Depends(get_db)) -> dict[str, object]:
-    return use_case.get_graph(course_id, limit, db)
+def get_graph(course_id: int, weeks: bool = False, limit: int = Query(250, ge=1, le=250), db: Session = Depends(get_db)) -> dict[str, object]:
+    return use_case.get_graph(course_id, limit, db, weeks)
 
 
 @router.post("/groups", status_code=201)
