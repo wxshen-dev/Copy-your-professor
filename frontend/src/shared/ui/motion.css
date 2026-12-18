@@ -1,5 +1,7 @@
 /* Motion tokens. Feedback starts immediately. Animate one surface per change. */
 :root {
+  --motion-map-flow: 6s;
+  --motion-map-camera: 360ms;
   --motion-feedback: 140ms;
   --motion-content: 210ms;
   --motion-navigation: 270ms;
@@ -46,14 +48,14 @@
   .page-heading, .motion-rise, .canvas-preview, .check-result,
   .empty-state, .notice, .learning-notice, .form-error, .error-banner,
   .practice-rubric, .exam-topic-editor, .live-answer,
-  .live-review, .live-segment, .graph-learning-editor, .candidate-form {
+  .live-review, .live-segment, .graph-learning-fields form, .candidate-form {
     animation: cyp-rise var(--motion-content) var(--motion-enter);
   }
   .motion-slide, aside.material-inspector, .graph-inspector-body, .lens-inspector-body,
   .practice-prompt, .mock-exam-question, .citation-list {
     animation: cyp-slide var(--motion-content) var(--motion-enter);
   }
-  .motion-fade, .course-grid, .library-empty, .passage-list,
+  #course-navigation:popover-open, .motion-fade, .course-grid, .library-empty, .passage-list,
   .graph-outline, .graph-viewport, .route-sequence, .study-explanations, .study-source-block,
   .exam-table-wrap, .practice-empty,
   .exam-plan-items, .mock-exam-workspace, .lens-table-wrap, .candidate-list,

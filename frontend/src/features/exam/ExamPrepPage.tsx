@@ -259,7 +259,7 @@ export function ExamPrepPage({ course }: { course: Course | null }) {
   return (
     <>
       <Heading
-        eyebrow={course?.code || course?.name}
+        course={course}
         title="Exam Prep"
         action={
           course &&

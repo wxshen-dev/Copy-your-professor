@@ -1,3 +1,6 @@
+import {useMapText} from "../../shared/ui/MapLanguage";
+import { CalendarDays } from "lucide-react";
+import { useLanguage } from "../../shared/ui/Language";
 import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, type Course, type TodayTasks } from "../../shared/api";
@@ -21,6 +24,9 @@ export function Today({
     conceptId: number,
   ) => void;
 }) {
+  const { t } = useLanguage();
+  const {label}=useMapText();
+
   const [tasks, setTasks] = useState<TodayTasks | null>(null);
   const [taskError, setTaskError] = useState("");
   const [updating, setUpdating] = useState<number | null>(null);
@@ -63,16 +69,18 @@ export function Today({
   return (
     <>
       <PageHeading
-        eyebrow={activeCourse?.code || activeCourse?.name}
-        title="Today"
+        course={activeCourse}
+        title={t("Today", "今天")}
       />
       {loading ? (
-        <div className="panel loading">Loading your workspace…</div>
+        <div className="panel loading">
+          {t("Loading your workspace…", "加载工作区中…")}
+        </div>
       ) : !activeCourse ? (
         <div className="panel welcome">
-          <h2>Choose a course to get started</h2>
+          <h2>{t("No courses yet", "暂无课程")}</h2>
           <button className="primary" onClick={onCreate}>
-            Add a course
+            {t("Add a course", "添加课程")}
           </button>
         </div>
       ) : (
@@ -80,12 +88,12 @@ export function Today({
           {tasks?.focus_exam && (
             <section className="panel today-exam">
               <div>
-                <div className="eyebrow">Next exam</div>
+                <div className="eyebrow">{t("Next exam", "下次考试")}</div>
                 <h2>{tasks.focus_exam.title}</h2>
                 <span>
                   {tasks.focus_exam.due_at
                     ? new Date(tasks.focus_exam.due_at).toLocaleString()
-                    : "Date unconfirmed"}
+                    : t("Date unconfirmed", "日期待确认")}
                 </span>
                 {tasks.focus_exam.rules_source && (
                   <p>{tasks.focus_exam.rules_source}</p>
@@ -95,24 +103,28 @@ export function Today({
                 className="link-button"
                 to={`/exam?assessment=${tasks.focus_exam.id}`}
               >
-                Exam prep
+                {t("Exam prep", "考试准备")}
               </Link>
             </section>
           )}
           <div className="two-column today-columns">
             <section className="panel">
-              <div className="panel-header">
-                <h3>Study plan</h3>
-                {!!tasks?.planned_items.length && (
-                  <span>
-                    {tasks?.planned_items.reduce(
-                      (sum, item) => sum + item.estimated_minutes,
-                      0,
-                    ) ?? 0}{" "}
-                    min planned
-                  </span>
-                )}
-              </div>
+              {(!tasks ||
+                tasks.planned_items.length > 0 ||
+                recallItems.length > 0) && (
+                <div className="panel-header">
+                  <h3>{t("Study plan", "复习计划")}</h3>
+                  {!!tasks?.planned_items.length && (
+                    <span>
+                      {tasks?.planned_items.reduce(
+                        (sum, item) => sum + item.estimated_minutes,
+                        0,
+                      ) ?? 0}{" "}
+                      {t("min planned", "分钟已安排")}
+                    </span>
+                  )}
+                </div>
+              )}
               {taskError ? (
                 <div className="form-error" role="alert">
                   {taskError}
@@ -125,7 +137,9 @@ export function Today({
                       {item.course_id !== activeCourse.id &&
                         (index === 0 ||
                           orderedPlans[index - 1].course_id ===
-                            activeCourse.id) && <h4>Other courses</h4>}
+                            activeCourse.id) && (
+                          <h4>{t("Other courses", "其他课程")}</h4>
+                        )}
                       <div className="today-plan-item">
                         <div>
                           <strong>{item.title}</strong>
@@ -148,8 +162,8 @@ export function Today({
                             }
                           >
                             {item.task_kind === "confirm_scope"
-                              ? "Check scope"
-                              : "Start"}{" "}
+                              ? t("Check scope", "检查范围")
+                              : t("Start", "开始")}{" "}
                             →
                           </button>
                           <button
@@ -158,7 +172,7 @@ export function Today({
                               void setPlannedStatus(item.id, "completed")
                             }
                           >
-                            Complete
+                            {t("Complete", "完成")}
                           </button>
                           <button
                             disabled={updating !== null}
@@ -166,7 +180,7 @@ export function Today({
                               void setPlannedStatus(item.id, "skipped")
                             }
                           >
-                            Skip
+                            {t("Skip", "跳过")}
                           </button>
                         </div>
                       </div>
@@ -174,15 +188,16 @@ export function Today({
                   ))}
                   {tasks.planned_total > tasks.planned_items.length && (
                     <p className="source-note">
-                      Showing {tasks.planned_items.length} of{" "}
-                      {tasks.planned_total} planned tasks.
+                      {t("Showing", "显示")} {tasks.planned_items.length} of{" "}
+                      {tasks.planned_total}{" "}
+                      {t("planned tasks.", "项计划任务。")}
                     </p>
                   )}
                 </div>
               )}
               {!!recallItems.length && (
                 <div className="today-tasks">
-                  <h4>Source grounded recall</h4>
+                  <h4>{t("Recall", "回忆练习")}</h4>
                   {recallItems.map((task) => (
                     <button
                       onClick={() =>
@@ -191,28 +206,42 @@ export function Today({
                       key={task.id}
                       className="today-task"
                     >
-                      <strong>{task.concept_title}</strong>
+                      <strong>{task.course_id===activeCourse?.id?label(task.concept_title):task.concept_title}</strong>
                       <span>
-                        {task.course_code || task.course_name} · Open recall →
+                        {task.course_code || task.course_name}{" "}
+                        {t("· Open recall →", "· 开始回忆 →")}
                       </span>
                     </button>
                   ))}
                 </div>
               )}
               {!taskError && !tasks && (
-                <p className="empty-state">Loading study plan…</p>
+                <p className="empty-state">
+                  {t("Loading study plan…", "正在加载复习计划…")}
+                </p>
               )}
               {tasks && !tasks.planned_items.length && !recallItems.length && (
-                <div className="empty-state">
-                  <p>No study sessions planned.</p>
-                  <Link className="link-button" to="/materials?view=week">
-                    View this week’s materials
+                <div className="empty-state today-free">
+                  <CalendarDays size={21} aria-hidden="true" />
+                  <strong>
+                    {t("No study sessions planned", "暂无复习计划")}
+                  </strong>
+                  {!tasks.focus_exam && (
+                    <Link className="link-button" to="/exam">
+                      {t("Plan study time", "安排复习")}
+                    </Link>
+                  )}
+                  <Link
+                    className="link-button primary"
+                    to="/materials?view=week"
+                  >
+                    {t("This week’s materials", "本周资料")}
                   </Link>
                 </div>
               )}
               {!!tasks?.completed_recently.length && (
                 <div className="today-completed">
-                  <strong>Recently completed</strong>
+                  <strong>{t("Recently completed", "最近完成")}</strong>
                   {tasks.completed_recently.map((task) => (
                     <button
                       onClick={() =>
@@ -220,7 +249,8 @@ export function Today({
                       }
                       key={task.id}
                     >
-                      {task.concept_title} · Review your answer →
+                      {task.course_id===activeCourse?.id?label(task.concept_title):task.concept_title}{" "}
+                      {t("· Review your answer →", "· 回顾你的回答 →")}
                     </button>
                   ))}
                 </div>
@@ -231,8 +261,8 @@ export function Today({
                 {tasks.signals.length > 0 && (
                   <section className="panel">
                     <div className="panel-header">
-                      <h3>Professor signals</h3>
-                      <Link to="/lens">All evidence</Link>
+                      <h3>{t("Professor signals", "教授重点")}</h3>
+                      <Link to="/lens">{t("All evidence", "全部证据")}</Link>
                     </div>
                     {
                       <div className="today-signals">
@@ -241,8 +271,11 @@ export function Today({
                             <small>
                               {signal.evidence_level} ·{" "}
                               {signal.verification === "verified"
-                                ? "Verified source"
-                                : "Unverified reference / analysis"}
+                                ? t("Verified source", "已核实来源")
+                                : t(
+                                    "Unverified reference / analysis",
+                                    "未核实参考或分析",
+                                  )}
                             </small>
                             <strong>{signal.title}</strong>
                             <p>{signal.rationale}</p>
@@ -255,11 +288,14 @@ export function Today({
                 {classroom && (
                   <section className="panel">
                     <div className="panel-header">
-                      <h3>Classroom</h3> <h3>Classroom</h3>
-                      <Link to="/live">Open classroom</Link>
+                      <h3>{t("Classroom", "课堂")}</h3>
+                      <Link to="/live">{t("Open classroom", "进入课堂")}</Link>
                     </div>
                     <div className="today-classroom">
-                      <strong>Latest session · {classroom.status}</strong>
+                      <strong>
+                        {t("Latest session ·", "最近一节课 ·")}{" "}
+                        {classroom.status}
+                      </strong>
                       <p>
                         {new Intl.DateTimeFormat(undefined, {
                           dateStyle: "medium",

@@ -68,7 +68,7 @@ export function KnowledgePage({ course }: { course: Course | null }) {
   return (
     <>
       <Heading
-        eyebrow={`${course?.code || "COURSE"} / COURSE MODEL`}
+        course={course}
         title="Knowledge"
         subtitle="Source grounded concepts for this course."
         action={

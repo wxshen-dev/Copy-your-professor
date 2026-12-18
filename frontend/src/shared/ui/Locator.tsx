@@ -1,13 +1,15 @@
+import { useLanguage } from "./Language";
 export function Locator({ kind, index }: { kind: string; index: number }) {
+  const { t } = useLanguage();
   return (
     <span className="source-locator">
       {kind === "pdf_page"
-        ? `PDF viewer page ${index}`
+        ? `${t("PDF viewer page", "PDF 页")} ${index}`
         : kind === "html_block"
-          ? `Canvas block ${index}`
+          ? `${t("Canvas block", "Canvas 段落")} ${index}`
           : kind === "transcript_time"
-            ? `Transcript segment ${index}`
-            : `Paragraph ${index}`}
+            ? `${t("Transcript segment", "转写片段")} ${index}`
+            : `${t("Paragraph", "段落")} ${index}`}
     </span>
   );
 }

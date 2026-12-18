@@ -1,3 +1,5 @@
+export type DisplayLanguage = "en" | "bilingual" | "zh";
+
 export type Course = {
   id: number;
   code: string | null;
@@ -22,6 +24,7 @@ export type ProviderResult = {
 };
 
 export type InferenceStatus = {
+  study_cli_enabled: boolean;
   cloud_llm_enabled: boolean;
   codex_cli_found: boolean;
   claude_cli_found: boolean;

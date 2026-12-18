@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useState } from "react";
 import {
   api,
@@ -5,7 +6,7 @@ import {
   type CanvasPreview,
   type CanvasStatus,
   type CanvasSync,
-  type ProviderResult,
+  type InferenceStatus,
 } from "../../shared/api";
 import { Link } from "react-router";
 import { PageHeading } from "../../shared/ui/PageHeading";
@@ -29,11 +30,13 @@ export function SettingsPage({
   const [canvasSync, setCanvasSync] = useState<CanvasSync | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [provider, setProvider] = useState("codex_cli");
-  const [providerResult, setProviderResult] = useState<ProviderResult | null>(
-    null,
-  );
-  const [busy, setBusy] = useState(false);
+  const [tools, setTools] = useState<InferenceStatus | null>(null);
+  useEffect(() => {
+    api
+      .inferenceStatus()
+      .then(setTools)
+      .catch((issue) => setError((issue as Error).message));
+  }, []);
   useEffect(() => {
     api
       .canvasStatus()
@@ -106,188 +109,229 @@ export function SettingsPage({
       );
     } catch {
       setCanvasError(
-        "Couldn’t sync materials. Check your Canvas connection and try again.",
+        t(
+          "Couldn’t sync materials. Check your Canvas connection and try again.",
+          "同步失败，请检查 Canvas 连接后重试。",
+        ),
       );
     } finally {
       setCanvasBusy(false);
     }
   };
-  const check = async () => {
-    setBusy(true);
-    setError("");
-    setProviderResult(null);
-    try {
-      setProviderResult(await api.checkProvider(provider));
-    } catch (issue) {
-      setError((issue as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { language, change, saving, error: languageError, t } = useLanguage();
   return (
     <>
-      <PageHeading title="Settings" />
-      {error && (
-        <div className="error-banner" role="alert">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="success-banner" role="status">
-          {notice}
-        </div>
-      )}
-      <div className="settings-grid">
-        <div>
-          <section className="panel settings-panel">
-            <div className="status-row">
-              <h3>Canvas connection</h3>
-              <span className="tag">
-                {canvasVerified
-                  ? "Verified this session"
-                  : canvasStatus?.configured
-                    ? "Configured, unverified"
-                    : "Not configured"}
-              </span>
-            </div>
-            {canvasStatus?.base_url && <p>{canvasStatus.base_url}</p>}
-            <button
-              className="primary"
-              disabled={!canvasStatus?.configured || canvasBusy}
-              onClick={() => void checkCanvas()}
-            >
-              Test read-only connection
-            </button>
-            {canvasBusy && <p role="status">Checking Canvas…</p>}
-            {canvasError && (
-              <p className="form-error" role="alert">
-                {canvasError}
-              </p>
-            )}
-          </section>
-          {canvasVerified && (
-            <section className="panel settings-panel">
-              <h3>Choose a course</h3>
-              {canvasCourses.length ? (
-                <div className="canvas-choices">
-                  {canvasCourses.map((course) => (
-                    <div className="canvas-course" key={course.id}>
-                      <div>
-                        <strong>{course.name}</strong>
-                        {course.course_code &&
-                          course.course_code !== course.name && (
-                            <span>{course.course_code}</span>
-                          )}
-                      </div>
-                      <button
-                        disabled={canvasBusy}
-                        onClick={() => void previewCanvas(course.id)}
-                      >
-                        Preview modules
-                      </button>
+      <PageHeading title={t("Settings", "设置")} />
+      <div className="panel preferences">
+        <section className="settings-panel language-settings">
+          <div>
+            <h3 id="language-title">{t("Language", "语言")}</h3>
+            {languageError && <span role="alert">{languageError}</span>}
+          </div>
+          <div
+            className="language-modes"
+            role="group"
+            aria-labelledby="language-title"
+          >
+            {(
+              [
+                ["en", "English"],
+                ["bilingual", "English + 中文"],
+                ["zh", "中文"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                aria-pressed={language === value}
+                disabled={saving}
+                onClick={() => void change(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+        {error && (
+          <div className="error-banner" role="alert">
+            {error}
+          </div>
+        )}
+        {notice && (
+          <div className="success-banner" role="status">
+            {notice}
+          </div>
+        )}
+        <section className="settings-panel connection-setting">
+          <div className="status-row">
+            <h3>{t("Canvas connection", "Canvas 连接")}</h3>
+            <span className="tag">
+              {canvasVerified
+                ? t("Verified this session", "本次已验证")
+                : canvasStatus?.configured
+                  ? t("Configured, unverified", "已配置，未验证")
+                  : t("Not configured", "未配置")}
+            </span>
+            {canvasStatus?.base_url && <span>{canvasStatus.base_url}</span>}
+          </div>
+          <button
+            className="primary"
+            disabled={!canvasStatus?.configured || canvasBusy}
+            onClick={() => void checkCanvas()}
+          >
+            {t("Test read-only connection", "测试只读连接")}
+          </button>
+          {canvasBusy && (
+            <p role="status">{t("Checking Canvas…", "检查 Canvas 中…")}</p>
+          )}
+          {canvasError && (
+            <p className="form-error" role="alert">
+              {canvasError}
+            </p>
+          )}
+        </section>
+        {canvasVerified && (
+          <section className="settings-panel">
+            <h3>{t("Choose a course", "选择课程")}</h3>
+            {canvasCourses.length ? (
+              <div className="canvas-choices">
+                {canvasCourses.map((course) => (
+                  <div className="canvas-course" key={course.id}>
+                    <div>
+                      <strong>{course.name}</strong>
+                      {course.course_code &&
+                        course.course_code !== course.name && (
+                          <span>{course.course_code}</span>
+                        )}
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p>No accessible student courses were returned.</p>
-              )}
-              {canvasPreview && (
-                <div className="canvas-preview">
-                  <h4>Preview · {canvasPreview.modules.length} modules</h4>
-                  <p>
-                    {
-                      canvasCourses.find(
-                        (c) => c.id === canvasPreview.external_course_id,
-                      )?.name
-                    }
-                  </p>
-                  {canvasPreview.modules.map((module) => (
-                    <div key={module.id}>
-                      <strong>{module.name}</strong>
-                      <span>{module.items.length} items</span>
-                      {module.items.map((item) => (
-                        <small key={item.id}>
-                          {item.type}: {item.title}
-                        </small>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              )}
-              {canvasPreview && !canvasLocalCourse && (
-                <button
-                  disabled={canvasBusy}
-                  onClick={() => void importCanvas()}
-                >
-                  Add this course locally
-                </button>
-              )}
-              {canvasLocalCourse && (
-                <div className="canvas-sync-actions">
-                  {!canvasSync && (
-                    <p>
-                      Sync materials and submission status. Your submitted files
-                      stay in Canvas.
-                    </p>
-                  )}
-                  {canvasSync && !canvasSync.sync_failed ? (
-                    <p role="status">
-                      {canvasSync.resource_count} course items checked.{" "}
-                      <Link to="/materials">Open Materials</Link>
-                    </p>
-                  ) : (
                     <button
                       disabled={canvasBusy}
-                      onClick={() => void syncCanvas(!!canvasSync?.sync_failed)}
+                      onClick={() => void previewCanvas(course.id)}
                     >
-                      {canvasSync?.sync_failed ? "Retry sync" : "Sync sources"}
+                      {t("Preview modules", "预览模块")}
                     </button>
-                  )}
-                  {canvasSync?.sync_failed && (
-                    <p role="alert">Canvas couldn’t finish syncing.</p>
-                  )}
-                </div>
-              )}
-            </section>
-          )}
-        </div>
-        <div>
-          <section className="panel settings-panel">
-            <h3>Local AI tools</h3>
-            <div className="tool-check">
-              <select
-                aria-label="Tool to check"
-                value={provider}
-                onChange={(event) => {
-                  setProvider(event.target.value);
-                  setProviderResult(null);
-                }}
-              >
-                <option value="codex_cli">Codex CLI</option>
-                <option value="claude_cli">Claude CLI</option>
-              </select>
-              <button disabled={busy} onClick={() => void check()}>
-                Check local availability
-              </button>
-            </div>
-            {providerResult && (
-              <p className="check-result" role="status">
-                {providerResult.detail} Inference has not been verified.
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p>
+                {t(
+                  "No accessible student courses were returned.",
+                  "未找到可访问的学生课程。",
+                )}
               </p>
             )}
-            <p className="muted">
-              This check never calls a model or sends course data to a provider.
-            </p>
+            {canvasPreview && (
+              <div className="canvas-preview">
+                <h4>
+                  {t("Preview ·", "预览 ·")} {canvasPreview.modules.length}{" "}
+                  modules
+                </h4>
+                <p>
+                  {
+                    canvasCourses.find(
+                      (c) => c.id === canvasPreview.external_course_id,
+                    )?.name
+                  }
+                </p>
+                {canvasPreview.modules.map((module) => (
+                  <div key={module.id}>
+                    <strong>{module.name}</strong>
+                    <span>{module.items.length} items</span>
+                    {module.items.map((item) => (
+                      <small key={item.id}>
+                        {item.type}: {item.title}
+                      </small>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+            {canvasPreview && !canvasLocalCourse && (
+              <button disabled={canvasBusy} onClick={() => void importCanvas()}>
+                {t("Add this course locally", "添加到本机")}
+              </button>
+            )}
+            {canvasLocalCourse && (
+              <div className="canvas-sync-actions">
+                {!canvasSync && (
+                  <p>
+                    {t(
+                      "Sync materials and submission status. Your submitted files stay in Canvas.",
+                      "同步课程资料和提交状态，已提交的文件仍留在 Canvas。",
+                    )}
+                  </p>
+                )}
+                {canvasSync && !canvasSync.sync_failed ? (
+                  <p role="status">
+                    {canvasSync.resource_count}{" "}
+                    {t("course items checked.", "项已检查。")}{" "}
+                    <Link to="/materials">
+                      {t("Open Materials", "打开课程资料")}
+                    </Link>
+                  </p>
+                ) : (
+                  <button
+                    disabled={canvasBusy}
+                    onClick={() => void syncCanvas(!!canvasSync?.sync_failed)}
+                  >
+                    {canvasSync?.sync_failed
+                      ? t("Retry sync", "重试同步")
+                      : t("Sync sources", "同步资料")}
+                  </button>
+                )}
+                {canvasSync?.sync_failed && (
+                  <p role="alert">
+                    {t(
+                      "Canvas couldn’t finish syncing.",
+                      "Canvas 未完成同步。",
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
           </section>
-          <section className="panel settings-panel">
-            <h3>Data policy</h3>
-            <p>
-              Canvas access is read only. Original course files and study
-              history remain local unless you explicitly authorize a provider to
-              receive course excerpts.
-            </p>
-          </section>
-        </div>
+        )}
+        <section className="settings-panel ai-tools-setting">
+          <h3>{t("Local AI tools", "本机 AI 工具")}</h3>
+          {tools && (
+            <>
+              <div className="installed-tools">
+                <span>
+                  Codex CLI ·{" "}
+                  {tools.codex_cli_found
+                    ? t("Installed", "已安装")
+                    : t("Not found", "未找到")}
+                </span>
+                <span>
+                  Claude CLI ·{" "}
+                  {tools.claude_cli_found
+                    ? t("Installed", "已安装")
+                    : t("Not found", "未找到")}
+                </span>
+              </div>
+              <p>
+                {tools.study_cli_enabled
+                  ? t(
+                      "Each AI request needs approval and may use cloud quota.",
+                      "每次 AI 请求均需确认，可能消耗云端额度。",
+                    )
+                  : t(
+                      "Course map and classroom AI requests are off. To allow requests, set STUDY_CLI_ENABLED=true in .env and restart the backend.",
+                      "地图生成和课堂 AI 已关闭。在 .env 中设置 STUDY_CLI_ENABLED=true 并重启后端可启用请求。",
+                    )}
+              </p>
+            </>
+          )}
+        </section>
+        <section className="settings-panel">
+          <h3>{t("Data policy", "数据使用")}</h3>
+          <p>
+            {t(
+              "Canvas is read-only. Files and study history stay local. Sharing excerpts requires approval.",
+              "Canvas 只读。文件与学习记录保存在本机，分享节选须经确认。",
+            )}
+          </p>
+        </section>
       </div>
     </>
   );

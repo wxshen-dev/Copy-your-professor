@@ -274,7 +274,7 @@ function Library({ course }: { course: Course }) {
   return (
     <div className="source-library motion-fade">
       <Heading
-        eyebrow={course.code || course.name}
+        course={course}
         title="Materials"
         subtitle={
           <MaterialsMetrics

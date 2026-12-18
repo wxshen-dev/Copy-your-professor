@@ -1,5 +1,6 @@
 import { request } from "./client";
 import type {
+  DisplayLanguage,
   Course,
   CoursePage,
   ProviderResult,
@@ -8,6 +9,12 @@ import type {
 } from "./types";
 
 export const workspaceApi = {
+  settings: () => request<{ display_language: DisplayLanguage }>("/settings"),
+  setLanguage: (display_language: DisplayLanguage) =>
+    request<{ display_language: DisplayLanguage }>("/settings", {
+      method: "PATCH",
+      body: JSON.stringify({ display_language }),
+    }),
   courses: (offset = 0) =>
     request<CoursePage>(`/courses?limit=100&offset=${offset}`),
   course: (id: number) => request<Course>(`/courses/${id}`),

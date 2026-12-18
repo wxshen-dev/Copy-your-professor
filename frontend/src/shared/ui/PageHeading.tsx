@@ -1,22 +1,28 @@
 import type { ReactNode } from "react";
+import type { Course } from "../api";
 
 export function PageHeading({
-  eyebrow,
+  course,
+  className,
   title,
   subtitle,
   action,
 }: {
-  eyebrow?: string;
+  course?: Pick<Course, "code" | "name"> | null;
+  className?: string;
   title: string;
   subtitle?: ReactNode;
   action?: ReactNode;
 }) {
   return (
-    <div className="page-heading">
+    <div className={className ? `page-heading ${className}` : "page-heading"}>
       <div>
-        {eyebrow && (
-          <div className="eyebrow" title={eyebrow}>
-            {eyebrow}
+        {course && (
+          <div className="eyebrow course-identity" title={course.name}>
+            {course.code || course.name}
+            {course.code && course.code !== course.name && (
+              <span className="mobile-course-name"> · {course.name}</span>
+            )}
           </div>
         )}
         <h1>{title}</h1>

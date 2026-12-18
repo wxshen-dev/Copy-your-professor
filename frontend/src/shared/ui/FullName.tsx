@@ -1,8 +1,16 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useLanguage } from "./Language";
 import { Info, X } from "lucide-react";
 
 // For the selected name in a constrained header, never one observer per row.
-export function FullName({ name }: { name: string }) {
+export function FullName({
+  name,
+  display = name,
+}: {
+  name: string;
+  display?: string;
+}) {
+  const { t } = useLanguage();
   const id = useId();
   const label = useRef<HTMLElement>(null);
   const [clipped, setClipped] = useState(false);
@@ -14,16 +22,20 @@ export function FullName({ name }: { name: string }) {
     const observer = new ResizeObserver(measure);
     observer.observe(frame);
     return () => observer.disconnect();
-  }, [name]);
+  }, [display]);
 
   return (
     <div className="full-name">
       <strong ref={label} title={name}>
-        {name}
+        {display}
       </strong>
-      {clipped && (
+      {(clipped || name !== display) && (
         <>
-          <button type="button" popoverTarget={id} aria-label="Show full name">
+          <button
+            type="button"
+            popoverTarget={id}
+            aria-label={t("Show full name", "查看全名")}
+          >
             <Info size={15} aria-hidden />
           </button>
           <div id={id} popover="auto" className="name-popover">
@@ -31,7 +43,7 @@ export function FullName({ name }: { name: string }) {
               type="button"
               popoverTarget={id}
               popoverTargetAction="hide"
-              aria-label="Close full name"
+              aria-label={t("Close full name", "关闭全名")}
             >
               <X size={16} aria-hidden />
             </button>

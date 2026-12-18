@@ -107,7 +107,7 @@ export function StudyPage({ course }: { course: Course | null }) {
 
   return (
     <>
-      <Heading eyebrow={course?.code || course?.name} title="Study" />
+      <Heading course={course} title="Study" />
       {!course ? (
         <CourseNeeded />
       ) : (

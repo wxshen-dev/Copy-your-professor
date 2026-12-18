@@ -27,8 +27,31 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-.today-columns .empty-state p {
-  margin: 0;
+.today-free strong {
+  color: var(--ink);
+  margin-right: auto;
+}
+.today-free svg {
+  color: var(--green);
+}
+.today-columns .today-free {
+  gap: 10px;
+  padding: 16px 18px;
+}
+.content:has(.today-free):not(
+    :has(.today-side, .today-exam, .today-completed)
+  ) {
+  max-width: var(--form-width);
+}
+@media (max-width: 620px) {
+  .today-free strong {
+    flex: 1 1 75%;
+  }
+  .today-free a {
+    flex: 1;
+    white-space: nowrap;
+    padding-inline: 7px;
+  }
 }
 .two-column .panel-header {
   display: flex;

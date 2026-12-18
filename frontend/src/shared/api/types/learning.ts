@@ -74,6 +74,8 @@ export type ExplanationPart = {
 };
 
 export type Concept = {
+  study_guide?: import("../studyAI").StudyGuide | null;
+  translations?: import("../studyAI").Translations;
   id: number;
   course_id: number;
   provenance: string;

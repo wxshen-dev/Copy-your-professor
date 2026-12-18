@@ -1,5 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight } from "lucide-react";
+import { useLanguage } from "../../shared/ui/Language";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { ArrowRight, Info, X } from "lucide-react";
 import { Link } from "react-router";
 import { api, type Course } from "../../shared/api";
 import { dismiss } from "../../shared/ui/dismiss";
@@ -22,6 +29,30 @@ export function Courses({
   onCreated: (id: number) => Promise<void>;
   onLoadMore: () => Promise<void>;
 }) {
+  const { t } = useLanguage();
+
+  const grid = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = grid.current;
+    if (!list) return;
+    const measure = () => {
+      list.querySelectorAll<HTMLElement>(".course-entry").forEach((entry) => {
+        const clipped = Array.from(
+          entry.querySelectorAll<HTMLElement>(".course-card-info > *"),
+        ).some(
+          (label) =>
+            label.scrollWidth > label.clientWidth + 1 ||
+            label.scrollHeight > label.clientHeight + 1,
+        );
+        entry.toggleAttribute("data-clipped", clipped);
+      });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    measure();
+    return () => observer.disconnect();
+  }, [courses, loading]);
+
   const backdrop = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -65,53 +96,91 @@ export function Courses({
   return (
     <>
       <PageHeading
-        title="Courses"
+        title={t("Courses", "我的课程")}
         action={
           <button className="primary" onClick={() => setOpen(true)}>
-            Add manual course
+            {t("Add manual course", "手动添加课程")}
           </button>
         }
       />
       {loading ? (
-        <div className="panel loading">Loading courses…</div>
+        <div className="panel loading">
+          {t("Loading courses…", "正在加载课程…")}
+        </div>
       ) : courses.length ? (
-        <div className="course-grid">
+        <div ref={grid} className="course-grid">
           {courses.map((course) => (
-            <button
-              className={`course-card panel ${selected === course.id ? "selected" : ""}`}
-              key={course.id}
-              aria-current={selected === course.id ? "true" : undefined}
-              title={[course.code, course.name, course.term, course.instructor]
-                .filter(Boolean)
-                .join(" · ")}
-              onClick={() => onSelected(course.id)}
-            >
-              <span className="course-card-info">
-                {course.code && (
-                  <span className="course-code">{course.code}</span>
-                )}
-                <strong>{course.name}</strong>
-                {(course.term || course.instructor) && (
-                  <small>
-                    {[course.term, course.instructor]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </small>
-                )}
-              </span>
-              <ArrowRight size={17} aria-hidden />
-            </button>
+            <div className="course-entry" key={course.id}>
+              <button
+                className={`course-card panel ${selected === course.id ? "selected" : ""}`}
+                aria-current={selected === course.id ? "true" : undefined}
+                title={[
+                  course.code,
+                  course.name,
+                  course.term,
+                  course.instructor,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                onClick={() => onSelected(course.id)}
+              >
+                <span className="course-card-info">
+                  {course.code && (
+                    <span className="course-code">{course.code}</span>
+                  )}
+                  <strong className="indicator-label">{course.name}</strong>
+                  {(course.term || course.instructor) && (
+                    <small>
+                      {[course.term, course.instructor]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
+                  )}
+                </span>
+                <ArrowRight size={17} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className="course-info"
+                popoverTarget={"course-name-" + course.id}
+                aria-label={
+                  t("Show course details", "查看课程全名") + " · " + course.name
+                }
+              >
+                <Info size={16} />
+              </button>
+              <div
+                className="name-popover motion-fade"
+                popover="auto"
+                id={"course-name-" + course.id}
+              >
+                <button
+                  type="button"
+                  aria-label={t("Close", "关闭")}
+                  popoverTarget={"course-name-" + course.id}
+                  popoverTargetAction="hide"
+                >
+                  <X size={16} />
+                </button>
+                {[course.code, course.name, course.term, course.instructor]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+            </div>
           ))}
         </div>
       ) : (
         <div className="panel empty-courses">
-          <h2>No courses yet</h2>
-          <Link to="/settings">Connect Canvas to import courses</Link>
+          <h2>{t("No courses yet", "还没有课程")}</h2>
+          <Link to="/settings">
+            {t("Connect Canvas to import courses", "连接 Canvas 导入课程")}
+          </Link>
         </div>
       )}
       {total > courses.length && (
         <button className="load-more" onClick={() => void onLoadMore()}>
-          Load more courses ({courses.length} of {total})
+          {t("Load more courses (", "加载更多课程（")}
+          {courses.length} of {total})
         </button>
       )}
       {open && (
@@ -130,32 +199,31 @@ export function Courses({
             aria-labelledby="create-course-title"
           >
             <div className="dialog-header">
-              <h2 id="create-course-title">Add manual course</h2>
+              <h2 id="create-course-title">
+                {t("Add manual course", "手动添加课程")}
+              </h2>
               <button
                 className="quiet"
                 onClick={() => dismiss(backdrop.current, () => setOpen(false))}
-                aria-label="Close dialog"
+                aria-label={t("Close dialog", "关闭对话框")}
               >
                 ×
               </button>
             </div>
-            <p>
-              Create a course workspace, then add materials and course evidence.
-            </p>
             <form onSubmit={(event) => void submit(event)}>
               <label>
-                Course name{" "}
+                {t("Course name", "课程名称")}{" "}
                 <input
                   autoFocus
                   required
                   maxLength={200}
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Research Methods"
+                  placeholder={t("Research Methods", "研究方法")}
                 />
               </label>
               <label>
-                Course code{" "}
+                {t("Course code", "课程编号")}{" "}
                 <input
                   maxLength={40}
                   value={code}
@@ -164,16 +232,16 @@ export function Courses({
                 />
               </label>
               <label>
-                Term{" "}
+                {t("Term", "学期")}{" "}
                 <input
                   maxLength={80}
                   value={term}
                   onChange={(event) => setTerm(event.target.value)}
-                  placeholder="Fall 2026"
+                  placeholder={t("Fall 2026", "2026 秋季")}
                 />
               </label>
               <label>
-                Instructor{" "}
+                {t("Instructor", "教师")}{" "}
                 <input
                   maxLength={160}
                   value={instructor}
@@ -192,10 +260,12 @@ export function Courses({
                     dismiss(backdrop.current, () => setOpen(false))
                   }
                 >
-                  Cancel
+                  {t("Cancel", "取消")}
                 </button>
                 <button className="primary" disabled={saving || !name.trim()}>
-                  {saving ? "Creating…" : "Create course"}
+                  {saving
+                    ? t("Creating…", "正在创建…")
+                    : t("Create course", "创建课程")}
                 </button>
               </div>
             </form>

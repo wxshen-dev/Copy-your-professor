@@ -178,7 +178,7 @@ export function PracticePage({ course }: { course: Course | null }) {
 
   return (
     <>
-      <Heading eyebrow={course?.code || course?.name} title="Practice" />
+      <Heading course={course} title="Practice" />
       {!course ? (
         <CourseNeeded />
       ) : (
