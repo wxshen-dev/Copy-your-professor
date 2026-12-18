@@ -15,6 +15,9 @@ class Course(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    class_plan: Mapped[list[dict] | None] = mapped_column(JSONB, deferred=True)
+    map_labels: Mapped[dict | None] = mapped_column(JSONB, deferred=True)
+    map_review: Mapped[dict | None] = mapped_column(JSONB, deferred=True)
     code: Mapped[str | None] = mapped_column(String(40))
     name: Mapped[str] = mapped_column(String(200))
     instructor: Mapped[str | None] = mapped_column(String(160))
@@ -24,10 +27,12 @@ class Course(Base):
 
 class LocalSetting(Base):
     __tablename__ = "local_setting"
-    __table_args__ = (CheckConstraint("id = 1", name="local_setting_single_row"),)
+    __table_args__ = (CheckConstraint("id = 1", name="local_setting_single_row"),
+                      CheckConstraint("display_language IN ('en','bilingual','zh')", name="display_language_valid"))
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
     tutor_language: Mapped[str] = mapped_column(String(20), default="zh", server_default="zh")
+    display_language: Mapped[str] = mapped_column(String(12), default="en", server_default="en")
     practice_language: Mapped[str] = mapped_column(String(20), default="en", server_default="en")
     daily_budget_minutes: Mapped[int] = mapped_column(Integer, default=120, server_default="120")
     classroom_mode: Mapped[str] = mapped_column(String(24), default="off", server_default="off")
@@ -121,8 +126,16 @@ class KnowledgePoint(Base):
     english_text: Mapped[str | None] = mapped_column(Text)
     traps_text: Mapped[str | None] = mapped_column(Text)
     why_matters: Mapped[str | None] = mapped_column(Text)
+    study_translations: Mapped[dict | None] = mapped_column(JSONB, deferred=True)
+    study_guide: Mapped[dict | None] = mapped_column(JSONB, deferred=True)
     explanation_parts: Mapped[list[dict] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ConceptReference(Base):
+    __tablename__ = "concept_reference"
+    concept_id: Mapped[int] = mapped_column(ForeignKey("knowledge_point.id", ondelete="CASCADE"), primary_key=True)
+    passage_id: Mapped[int] = mapped_column(ForeignKey("source_passage.id"), primary_key=True)
 
 
 class ConceptGroup(Base):
@@ -557,7 +570,7 @@ class LectureSession(Base):
     __table_args__ = (
         CheckConstraint("status IN ('running','paused','ended')", name="lecture_status_valid"),
         CheckConstraint("mode IN ('captions_only','discussion_support')", name="lecture_mode_valid"),
-        CheckConstraint("origin IN ('microphone','fixture')", name="lecture_origin_valid"),
+        CheckConstraint("origin IN ('microphone','fixture','manual')", name="lecture_origin_valid"),
         Index("ix_lecture_course_started", "course_id", "started_at", "id"),
     )
 
@@ -573,6 +586,8 @@ class LectureSession(Base):
     paused_total_ms: Mapped[int] = mapped_column(Integer, server_default="0", default=0, nullable=False)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     duration_ms: Mapped[int | None] = mapped_column(Integer)
+    brief: Mapped[dict | None] = mapped_column(JSONB, deferred=True)
+    recap: Mapped[dict | None] = mapped_column(JSONB, deferred=True)
     speaker_profiles: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]", nullable=False, deferred=True)
 
 
@@ -602,10 +617,13 @@ class DiscussionQuestion(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     lecture_id: Mapped[int] = mapped_column(ForeignKey("lecture_session.id"), nullable=False)
-    segment_id: Mapped[int] = mapped_column(ForeignKey("transcript_segment.id"), nullable=False)
+    segment_id: Mapped[int | None] = mapped_column(ForeignKey("transcript_segment.id"))
     question_text: Mapped[str] = mapped_column(Text, nullable=False)
+    slide_text: Mapped[str | None] = mapped_column(Text, deferred=True)
     status: Mapped[str] = mapped_column(String(24), nullable=False)
     answer_en: Mapped[str | None] = mapped_column(Text)
+    answer_zh: Mapped[str | None] = mapped_column(Text)
+    explanation_en: Mapped[str | None] = mapped_column(Text)
     explanation_zh: Mapped[str | None] = mapped_column(Text)
     evidence_status: Mapped[str | None] = mapped_column(String(40))
     error: Mapped[str | None] = mapped_column(Text)
