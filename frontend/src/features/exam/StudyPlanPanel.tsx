@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import { Link } from "react-router";
 import type { PlanItem, StudyPlan } from "../../shared/api";
 
@@ -16,22 +17,25 @@ export function StudyPlanPanel({
   onStatus: (item: PlanItem, status: PlanItem["status"]) => Promise<void>;
   busy: boolean;
 }) {
+  const { t } = useLanguage();
+
   return (
     <section className="panel exam-plan">
       <div className="exam-plan-head">
-        <h3>Study plan</h3>
+        <h3>{t("Study plan", "复习计划")}</h3>
         <button onClick={() => void onGenerate()} disabled={busy}>
-          {busy ? "Planning…" : plan ? "Regenerate" : "Generate plan"}
+          {busy
+            ? t("Planning…", "规划中…")
+            : plan
+              ? t("Regenerate", "重新生成")
+              : t("Generate plan", "生成计划")}
         </button>
       </div>
       <div className="exam-budget">
-        <label htmlFor="exam-budget">Available time</label>
+        <label htmlFor="exam-budget">{t("Available time", "可用时间")}</label>
         <div className="exam-budget-value">
-          <strong>
-            {Math.floor(budget / 60)} h {budget % 60 || ""}
-          </strong>
           <input
-            aria-label="Available minutes"
+            aria-label={t("Available minutes", "可用分钟数")}
             type="number"
             min="60"
             max="600"
@@ -55,8 +59,8 @@ export function StudyPlanPanel({
         onChange={(event) => onBudget(Number(event.target.value))}
       />
       <div className="exam-budget-scale">
-        <span>1 hour</span>
-        <span>10 hours</span>
+        <span>{t("1 hour", "1 小时")}</span>
+        <span>{t("10 hours", "10 小时")}</span>
       </div>
       {plan?.items.length ? (
         <ol className="exam-plan-items">
@@ -68,8 +72,8 @@ export function StudyPlanPanel({
               </div>
               <p>
                 {item.task_kind === "confirm_scope"
-                  ? "Confirm scope"
-                  : "Diagnostic"}{" "}
+                  ? t("Confirm scope", "确认范围")
+                  : t("Diagnostic", "诊断")}{" "}
                 · {item.reason}
               </p>
               <div className="exam-actions">
@@ -80,7 +84,9 @@ export function StudyPlanPanel({
                       : `/study?concept=${item.concept_id}`
                   }
                 >
-                  {item.task_kind === "confirm_scope" ? "Check scope" : "Start"}{" "}
+                  {item.task_kind === "confirm_scope"
+                    ? t("Check scope", "检查范围")
+                    : t("Start", "开始")}{" "}
                   →
                 </Link>
                 <button
@@ -92,7 +98,9 @@ export function StudyPlanPanel({
                     )
                   }
                 >
-                  {item.status === "completed" ? "Undo complete" : "Complete"}
+                  {item.status === "completed"
+                    ? t("Undo complete", "撤销完成")
+                    : t("Complete", "完成")}
                 </button>
                 <button
                   disabled={busy}
@@ -103,25 +111,27 @@ export function StudyPlanPanel({
                     )
                   }
                 >
-                  {item.status === "skipped" ? "Undo skip" : "Skip"}
+                  {item.status === "skipped"
+                    ? t("Undo skip", "撤销跳过")
+                    : t("Skip", "跳过")}
                 </button>
               </div>
             </li>
           ))}
         </ol>
-      ) : (
+      ) : plan ? (
         <p className="source-note">
-          {plan
-            ? "No eligible tasks fit this budget or all matching tasks are completed. Review scope decisions or adjust the budget."
-            : "Generate a plan from the current scope decisions."}
+          {t(
+            "No remaining tasks fit this scope and budget.",
+            "当前范围与时间内没有可安排的剩余任务。",
+          )}
         </p>
-      )}
+      ) : null}
       {plan && (
         <p className="source-note">
-          Scheduled {plan.scheduled_minutes} of {plan.budget_minutes} minutes ·{" "}
-          {plan.remaining_minutes} minutes remain. Completed items remain in
-          history and do not change mastery. Unallocated time may reflect
-          unknown exam scope or a lack of eligible topics.
+          {t("Scheduled", "已安排")} {plan.scheduled_minutes}/
+          {plan.budget_minutes} {t("min", "分钟")} · {plan.remaining_minutes}{" "}
+          {t("min left", "分钟剩余")}
         </p>
       )}
     </section>

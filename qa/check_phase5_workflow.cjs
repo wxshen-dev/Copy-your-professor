@@ -36,7 +36,7 @@ async function main() {
     if (await plan.getByText("Case study (Tsang 2014)").count()) throw new Error("Excluded topic remains in plan");
     await page.getByRole("spinbutton", { name: "Available minutes" }).fill("120");
     await page.getByRole("button", { name: "Regenerate", exact: true }).click();
-    await page.getByText("Scheduled 30 of 120 minutes", { exact: false }).waitFor();
+    await page.getByText("Scheduled 30/120 min", { exact: false }).waitFor();
     await plan.locator("li").first().getByRole("button", { name: "Complete" }).click();
     await page.reload();
     await plan.getByRole("button", { name: "Undo complete" }).waitFor();

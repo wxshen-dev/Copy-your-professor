@@ -1,3 +1,5 @@
+import {useMapText} from "../../shared/ui/MapLanguage";
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import type {
@@ -19,6 +21,9 @@ export function ExamTopicEditor({
   busy: boolean;
   onSave: (value: ExamTopicInput) => Promise<void>;
 }) {
+  const { t } = useLanguage();
+  const {label}=useMapText();
+
   const [scope, setScope] = useState<ExamTopic["scope"]>(topic.scope);
   const [importance, setImportance] = useState<ExamTopic["importance"]>(
     topic.importance,
@@ -45,11 +50,11 @@ export function ExamTopicEditor({
   return (
     <section
       className="exam-topic-editor"
-      aria-label={`Exam decision for ${topic.title}`}
+      aria-label={t("Exam decision for ","考点设置 · ")+label(topic.title)}
     >
-      <h3>{topic.title}</h3>
+      <h3>{label(topic.title)}</h3>
       <p>
-        <b>Course source:</b> {topic.source_title} ·{" "}
+        <b>{t("Course source:", "课程来源")}</b> {topic.source_title} ·{" "}
         {topic.locator_kind === "pdf_page" ? "page" : "paragraph"}{" "}
         {topic.locator_index}
       </p>
@@ -59,77 +64,86 @@ export function ExamTopicEditor({
           target="_blank"
           rel="noreferrer"
         >
-          Open source ↗
+          {t("Open source ↗", "打开来源 ↗")}
         </a>
-        <Link to={`/study?concept=${topic.concept_id}`}>Study concept →</Link>
+        <Link to={`/study?concept=${topic.concept_id}`}>
+          {t("Study concept →", "复习概念 →")}
+        </Link>
       </div>
       <p className="source-note">
-        {topic.evidence_level} is an evidence label, not an exam probability.
-        Mastery is unassessed until practice provides evidence.
+        {t("Evidence", "证据")} · {topic.evidence_level}
       </p>
       <form onSubmit={submit}>
         <div className="exam-editor-fields">
           <label>
-            Exam scope
+            {t("Exam scope", "考试范围")}
             <select
               value={scope}
               onChange={(event) =>
                 setScope(event.target.value as ExamTopic["scope"])
               }
             >
-              <option value="unknown">Unknown</option>
-              <option value="in">In scope</option>
-              <option value="out">Explicitly out</option>
+              <option value="unknown">{t("Unknown", "未知")}</option>
+              <option value="in">{t("In scope", "范围内")}</option>
+              <option value="out">{t("Explicitly out", "明确排除")}</option>
             </select>
           </label>
           <label>
-            Importance
+            {t("Importance", "重要性")}
             <select
               value={importance}
               onChange={(event) =>
                 setImportance(event.target.value as ExamTopic["importance"])
               }
             >
-              <option value="unknown">Unknown</option>
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
+              <option value="unknown">{t("Unknown", "未知")}</option>
+              <option value="low">{t("Low", "低")}</option>
+              <option value="medium">{t("Medium", "中")}</option>
+              <option value="high">{t("High", "高")}</option>
             </select>
           </label>
         </div>
         <label>
-          Reason for this decision
+          {t("Reason for this decision", "决定理由")}
           <textarea
             required
             rows={2}
             maxLength={4000}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="State the instruction or your own reason; do not invent a quote"
+            placeholder={t(
+              "Course requirement or your rationale",
+              "课程要求或你的判断依据",
+            )}
           />
         </label>
         <label>
-          Supporting passage
+          {t("Supporting passage", "支持原文")}
           <select
             value={sourceId}
             onChange={(event) => setSourceId(event.target.value)}
           >
-            <option value="">No passage attached</option>
+            <option value="">{t("No passage attached", "未关联原文")}</option>
             <option value={topic.concept_source_passage_id}>
               {topic.provenance === "reference_fixture"
-                ? "Unverified reference · "
+                ? t("Unverified reference ·", "未核实参考 ·")
                 : ""}
               {topic.source_title} · {topic.locator_kind} {topic.locator_index}
             </option>
           </select>
         </label>
         <button className="primary" disabled={busy || !reason.trim()}>
-          {busy ? "Saving…" : "Save scope and importance"}
+          {busy
+            ? t("Saving…", "保存中…")
+            : t("Save scope and importance", "保存范围与重要性")}
         </button>
       </form>
       {revisions.length > 0 && (
         <details>
-          <summary>Decision history ({revisions.length})</summary>
+          <summary>
+            {t("Decision history (", "历史决定（")}
+            {revisions.length})
+          </summary>
           <ol>
             {revisions.map((revision) => (
               <li key={revision.id}>

@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Exam, ExamInput } from "../../shared/api";
 
@@ -19,6 +20,8 @@ export function ExamSettingsPanel({
   onCancel?: () => void;
   busy: boolean;
 }) {
+  const { t } = useLanguage();
+
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
   const [format, setFormat] = useState("");
@@ -54,21 +57,25 @@ export function ExamSettingsPanel({
   }
   return (
     <section className="panel exam-settings">
-      <h3>{exam ? "Exam settings" : "Add an assessment"}</h3>
+      <h3>
+        {exam
+          ? t("Exam settings", "考试设置")
+          : t("Add an assessment", "新增考核")}
+      </h3>
       <form onSubmit={submit}>
         <label>
-          Title
+          {t("Title", "标题")}
           <input
             required
             disabled={exam?.origin === "canvas_quiz"}
             maxLength={240}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="e.g. Final exam"
+            placeholder={t("e.g. Final exam", "例如期末考试")}
           />
         </label>
         <label>
-          Date and time
+          {t("Date and time", "日期和时间")}
           <input
             type="datetime-local"
             disabled={exam?.origin === "canvas_quiz"}
@@ -77,66 +84,72 @@ export function ExamSettingsPanel({
           />
         </label>
         <label>
-          Format
+          {t("Format", "考试形式")}
           <input
             value={format}
             onChange={(event) => setFormat(event.target.value)}
-            placeholder="Unknown until confirmed"
+            placeholder={t("Unknown until confirmed", "待确认")}
           />
         </label>
         <label>
-          Permitted aids
+          {t("Permitted aids", "允许使用的资料")}
           <input
             value={aids}
             onChange={(event) => setAids(event.target.value)}
-            placeholder="Unknown until confirmed"
+            placeholder={t("Unknown until confirmed", "待确认")}
           />
         </label>
         <label>
-          Scope note
+          {t("Scope note", "范围说明")}
           <textarea
             rows={2}
             value={scope}
             onChange={(event) => setScope(event.target.value)}
-            placeholder="Write only what the course instructions actually say"
+            placeholder={t("Course instructions", "课程要求")}
           />
         </label>
         <label>
-          Rules source
+          {t("Rules source", "规则来源")}
           <textarea
             rows={2}
             value={source}
             onChange={(event) => setSource(event.target.value)}
-            placeholder="Where did you verify these rules?"
+            placeholder={t(
+              "Where did you verify these rules?",
+              "从哪里确认了规则？",
+            )}
           />
         </label>
         <div className="exam-actions">
           {onCancel && (
             <button type="button" onClick={onCancel}>
-              Cancel
+              {t("Cancel", "取消")}
             </button>
           )}
           <button className="primary" disabled={busy || !title.trim()}>
-            {busy ? "Saving…" : exam ? "Save settings" : "Create assessment"}
+            {busy
+              ? t("Saving…", "保存中…")
+              : exam
+                ? t("Save settings", "保存设置")
+                : t("Create assessment", "创建考核")}
           </button>
         </div>
       </form>
       {exam?.origin === "canvas_quiz" && (
         <p className="source-note">
-          Canvas quiz title and date are read only. Your rule notes stay local.
+          {t("Canvas title and date are read-only.", "Canvas 标题和日期只读。")}
           {exam.html_url && (
             <>
               {" "}
               <a href={exam.html_url} target="_blank" rel="noreferrer">
-                Open Canvas quiz ↗
+                {t("Open Canvas quiz ↗", "打开 Canvas 测验 ↗")}
               </a>
             </>
           )}
         </p>
       )}
       <p className="source-note">
-        Blank fields remain unknown. Your notes are not treated as verified
-        professor statements.
+        {t("Personal notes · unverified", "个人笔记 · 未核实")}
       </p>
     </section>
   );

@@ -1,3 +1,5 @@
+import {useMapText} from "../../shared/ui/MapLanguage";
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -15,6 +17,9 @@ function elapsed(start: string, end: string): string {
 }
 
 export function MockExamPanel({ exam }: { exam: Exam }) {
+  const { t } = useLanguage();
+  const {label}=useMapText();
+
   const [runs, setRuns] = useState<MockExamSummary[]>([]);
   const [run, setRun] = useState<MockExam | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -59,9 +64,7 @@ export function MockExamPanel({ exam }: { exam: Exam }) {
       setRun(created);
       setDrafts(created.answers);
       setRuns((await api.mockExams(exam.id)).items);
-      setNotice(
-        "Mock exam started from explicitly included, sourced questions.",
-      );
+      setNotice(t("Mock exam started.", "模拟考试已开始。"));
     } catch (issue) {
       setError((issue as Error).message);
     } finally {
@@ -96,7 +99,7 @@ export function MockExamPanel({ exam }: { exam: Exam }) {
       );
       setRun(saved);
       setRuns((await api.mockExams(exam.id)).items);
-      setNotice("Answer saved in PostgreSQL. You can resume after reloading.");
+      setNotice(t("Answer saved.", "答案已保存。"));
     } catch (issue) {
       setError((issue as Error).message);
     } finally {
@@ -114,7 +117,10 @@ export function MockExamPanel({ exam }: { exam: Exam }) {
       setRun(submitted);
       setRuns((await api.mockExams(exam.id)).items);
       setNotice(
-        "Submitted. Source-linked criteria are revealed for your own review; no model score or mastery level was assigned.",
+        t(
+          "Submitted for self-review. Mastery unchanged.",
+          "已提交自查，掌握度不变。",
+        ),
       );
     } catch (issue) {
       setError((issue as Error).message);
@@ -124,24 +130,25 @@ export function MockExamPanel({ exam }: { exam: Exam }) {
   }
 
   return (
-    <section className="panel mock-exam-panel" aria-label="Mock exam">
+    <section
+      className="panel mock-exam-panel"
+      aria-label={t("Mock exam", "模拟考试")}
+    >
       <div className="exam-panel-title">
-        <h3>Mock exam</h3>
-        <span>Source-linked practice · no model score</span>
+        <h3>{t("Mock exam", "模拟考试")}</h3>
+        <span>{t("Self-review · No AI score", "自查 · 无 AI 评分")}</span>
       </div>
-      <p>
-        Use questions whose concepts are explicitly included in this assessment.
-        The recorded rule source is shown below; verify it against your course
-        before treating it as exam guidance.
-      </p>
       <p className="source-note">
-        Rules:{" "}
+        {t("Rules:", "规则")}{" "}
         {exam.rules_source ||
-          "Unknown — record actual or user-set rules in Assessment settings."}
+          t(
+            "Add a rule source in assessment settings.",
+            "请在考核设置中填写规则来源。",
+          )}
       </p>
       <div className="mock-exam-actions">
         <label>
-          Questions{" "}
+          {t("Questions", "题目")}{" "}
           <input
             type="number"
             min={1}
@@ -155,7 +162,7 @@ export function MockExamPanel({ exam }: { exam: Exam }) {
           disabled={busy || !exam.rules_source}
           onClick={() => void start()}
         >
-          Start mock exam
+          {t("Start mock exam", "开始模拟考试")}
         </button>
       </div>
       {error && (
@@ -170,7 +177,7 @@ export function MockExamPanel({ exam }: { exam: Exam }) {
       )}
       {runs.length > 0 && (
         <div className="mock-exam-runs">
-          <strong>Saved runs</strong>
+          <strong>{t("Saved runs", "历史记录")}</strong>
           {runs.map((item) => (
             <button
               type="button"
@@ -178,9 +185,9 @@ export function MockExamPanel({ exam }: { exam: Exam }) {
               disabled={busy}
               onClick={() => void open(item.id)}
             >
-              Run {item.id} ·{" "}
+              {t("Run", "第")} {item.id} ·{" "}
               {item.status === "submitted"
-                ? "Submitted"
+                ? t("Submitted", "已提交")
                 : `${item.answered_count}/${item.question_count} saved`}
             </button>
           ))}
@@ -189,34 +196,38 @@ export function MockExamPanel({ exam }: { exam: Exam }) {
       {run && (
         <div className="mock-exam-workspace">
           <p>
-            <strong>Run {run.id}</strong> ·{" "}
+            <strong>
+              {t("Run", "第")} {run.id}
+            </strong>{" "}
+            ·{" "}
             {run.status === "submitted"
-              ? "Submitted"
+              ? t("Submitted", "已提交")
               : `${Object.keys(run.answers).length}/${run.questions.length} answers saved`}
           </p>
           <p className="source-note">
-            Elapsed:{" "}
+            {t("Elapsed:", "用时")}{" "}
             {elapsed(
               run.created_at,
               run.submitted_at || new Date(now).toISOString(),
             )}{" "}
-            · No time limit recorded
+            {t("· No time limit recorded", "· 未记录限时")}
           </p>
           <p className="source-note">
-            Rule source saved with this run: {run.rules_note}
+            {t("Rule source saved with this run:", "本次规则来源")}{" "}
+            {run.rules_note}
           </p>
           {run.questions.map((question, index) => (
             <article className="mock-exam-question" key={question.id}>
               <small>
-                Question {index + 1} · {question.question_type} ·{" "}
+                {t("Question", "题目")} {index + 1} · {question.question_type} ·{" "}
                 {question.provenance === "student"
-                  ? "Student-authored"
-                  : "Unverified source route"}
+                  ? t("Student-authored", "学生自拟")
+                  : t("Unverified source route", "未核实的推理路线")}
               </small>
-              <h4>{question.title}</h4>
+              <h4>{label(question.title)}</h4>
               <p>{question.prompt}</p>
               <label>
-                Answer
+                {t("Answer", "回答")}
                 <textarea
                   rows={6}
                   value={drafts[String(question.id)] ?? ""}
@@ -235,12 +246,17 @@ export function MockExamPanel({ exam }: { exam: Exam }) {
                   disabled={busy}
                   onClick={() => void save(question.id)}
                 >
-                  Save answer
+                  {t("Save answer", "保存回答")}
                 </button>
               )}
               {question.rubric && (
                 <div className="mock-exam-rubric">
-                  <strong>Source-linked criteria for self-review</strong>
+                  <strong>
+                    {t(
+                      "Source-linked criteria for self-review",
+                      "自查标准与出处",
+                    )}
+                  </strong>
                   {question.rubric.map((step, stepIndex) => (
                     <div key={stepIndex}>
                       <span>
@@ -249,7 +265,7 @@ export function MockExamPanel({ exam }: { exam: Exam }) {
                       <Link
                         to={`/materials?material=${step.material_id}&passage=${step.source_passage_id}&locator=${step.locator_index}`}
                       >
-                        {step.concept_title} · {step.locator_kind}{" "}
+                        {label(step.concept_title)} · {step.locator_kind}{" "}
                         {step.locator_index}
                       </Link>
                     </div>
@@ -267,7 +283,7 @@ export function MockExamPanel({ exam }: { exam: Exam }) {
               }
               onClick={() => void submit()}
             >
-              Submit and reveal criteria
+              {t("Submit and reveal criteria", "提交并查看标准")}
             </button>
           )}
         </div>

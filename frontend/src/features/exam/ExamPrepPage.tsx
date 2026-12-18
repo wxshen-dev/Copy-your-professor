@@ -1,3 +1,5 @@
+import {useMapText} from "../../shared/ui/MapLanguage";
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router";
 import {
@@ -22,6 +24,9 @@ import "./exam.css";
 type Filter = "Exam signals" | "Lecture emphasis" | "Unassessed" | "All";
 
 export function ExamPrepPage({ course }: { course: Course | null }) {
+  const { t } = useLanguage();
+  const {label:mapLabel,prose,texts}=useMapText();
+
   const location = useLocation();
   const deepLink = new URLSearchParams(location.search);
   const requestedExamId = Number(deepLink.get("assessment")) || null;
@@ -137,13 +142,13 @@ export function ExamPrepPage({ course }: { course: Course | null }) {
   const shown = useMemo(
     () =>
       topics.filter((item) => {
-        if (search && !item.title.toLowerCase().includes(search.toLowerCase()))
+        if (search && !(item.title+" "+mapLabel(item.title)).toLowerCase().includes(search.toLowerCase()))
           return false;
         if (filter === "Exam signals") return item.evidence_level === "E3";
         if (filter === "Lecture emphasis") return item.evidence_level === "E2";
         return true;
       }),
-    [topics, filter, search],
+    [topics, filter, search,texts,mapLabel],
   );
 
   async function saveExam(input: ExamInput) {
@@ -174,9 +179,7 @@ export function ExamPrepPage({ course }: { course: Course | null }) {
       if (!exam || creating) setExamTotal((total) => total + 1);
       setExamId(saved.id);
       setCreating(false);
-      setNotice(
-        "Assessment settings saved. Unknown rules remain unknown until verified.",
-      );
+      setNotice(t("Assessment saved.", "考核已保存。"));
     } catch (issue) {
       setError((issue as Error).message);
     } finally {
@@ -197,7 +200,10 @@ export function ExamPrepPage({ course }: { course: Course | null }) {
       setRevisions(await api.examTopicRevisions(exam.id, topic.concept_id));
       setPlanStale(!!plan);
       setNotice(
-        "Decision saved with its reason. Regenerate the plan to use the new decision.",
+        t(
+          "Saved. Regenerate the plan to apply changes.",
+          "已保存，重新生成计划后生效。",
+        ),
       );
     } catch (issue) {
       setError((issue as Error).message);
@@ -212,9 +218,7 @@ export function ExamPrepPage({ course }: { course: Course | null }) {
     try {
       setPlan(await api.generatePlan(exam.id, budget));
       setPlanStale(false);
-      setNotice(
-        "Plan generated from current topic decisions within your time budget.",
-      );
+      setNotice(t("Plan ready.", "已生成计划。"));
     } catch (issue) {
       setError((issue as Error).message);
     } finally {
@@ -260,12 +264,12 @@ export function ExamPrepPage({ course }: { course: Course | null }) {
     <>
       <Heading
         course={course}
-        title="Exam Prep"
+        title={t("Exam Prep", "考试准备")}
         action={
           course &&
           !creating && (
             <button className="primary" onClick={() => setCreating(true)}>
-              Add assessment
+              {t("Add assessment", "添加考核")}
             </button>
           )
         }
@@ -277,7 +281,9 @@ export function ExamPrepPage({ course }: { course: Course | null }) {
           {error && (
             <div className="error-banner" role="alert">
               {error}
-              <button onClick={() => setError("")}>Dismiss</button>
+              <button onClick={() => setError("")}>
+                {t("Dismiss", "关闭")}
+              </button>
             </div>
           )}
           {notice && (
@@ -287,9 +293,10 @@ export function ExamPrepPage({ course }: { course: Course | null }) {
           )}
           {topics.some((item) => item.provenance === "reference_fixture") && (
             <div className="exam-fixture-note" role="status">
-              Reference fixture: imported map claims and route names are not
-              verified classroom or exam rules. Confirm scope from actual course
-              instructions.
+              {t(
+                "Imported map · Verify exam scope against course instructions.",
+                "导入地图 · 请按课程要求核对考试范围。",
+              )}
             </div>
           )}
           {creating && (
@@ -302,11 +309,10 @@ export function ExamPrepPage({ course }: { course: Course | null }) {
           )}
           {!exam && !creating ? (
             <section className="panel exam-welcome">
-              <h2>No exams listed here yet</h2>
-              <p>
-                Check <Link to="/materials?view=week">This week</Link> for exams
-                posted as assignments.
-              </p>
+              <h2>{t("No assessments yet", "暂无考核")}</h2>
+              <Link to="/materials?view=week">
+                {t("This week’s materials", "本周资料")}
+              </Link>
             </section>
           ) : (
             exam && (
@@ -314,12 +320,14 @@ export function ExamPrepPage({ course }: { course: Course | null }) {
                 <div className="exam-main">
                   <section className="panel exam-priorities">
                     <div className="exam-panel-title">
-                      <h3>Assessment priorities</h3>
-                      <span>{topicTotal} concepts</span>
+                      <h3>{t("Assessment priorities", "考核重点")}</h3>
+                      <span>
+                        {topicTotal} {t("concepts", "个概念")}
+                      </span>
                     </div>
                     <div className="exam-controls">
                       <select
-                        aria-label="Assessment"
+                        aria-label={t("Assessment", "考核")}
                         value={exam.id}
                         onChange={(event) =>
                           setExamId(Number(event.target.value))
@@ -333,99 +341,140 @@ export function ExamPrepPage({ course }: { course: Course | null }) {
                         ))}
                       </select>
                       <input
-                        aria-label="Search exam topics"
-                        placeholder="Find a concept…"
+                        aria-label={t("Search exam topics", "搜索考点")}
+                        placeholder={t("Find a concept…", "搜索概念…")}
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                       />
                     </div>
                     {examTotal > exams.length && (
                       <button onClick={() => void moreExams()}>
-                        Load more assessments
+                        {t("Load more assessments", "加载更多考核")}
                       </button>
                     )}
                     <div
                       className="exam-tabs"
                       role="group"
-                      aria-label="Filter concepts"
+                      aria-label={t("Filter concepts", "筛选概念")}
                     >
                       {(
                         [
-                          "Exam signals",
-                          "Lecture emphasis",
-                          "Unassessed",
-                          "All",
-                        ] as Filter[]
-                      ).map((value) => (
+                          ["Exam signals", t("Exam signals", "考试线索")],
+                          [
+                            "Lecture emphasis",
+                            t("Lecture emphasis", "课堂重点"),
+                          ],
+                          ["Unassessed", t("Unassessed", "未评估")],
+                          ["All", t("All", "全部")],
+                        ] as const
+                      ).map(([value, label]) => (
                         <button
                           key={value}
+                          aria-pressed={filter === value}
                           className={filter === value ? "active" : ""}
                           onClick={() => setFilter(value)}
                         >
-                          {value}
+                          {label}
                         </button>
                       ))}
                     </div>
                     <div className="exam-table-wrap" key={exam.id + filter}>
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Concept / source</th>
-                            <th>Evidence</th>
-                            <th>Importance</th>
-                            <th>Mastery</th>
-                            <th>Next</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {shown.map((item) => (
-                            <tr
-                              key={item.concept_id}
-                              className={
-                                topicId === item.concept_id ? "selected" : ""
-                              }
-                            >
-                              <td>
-                                <button
-                                  className="exam-concept"
-                                  onClick={() => setTopicId(item.concept_id)}
-                                >
-                                  {item.title}
-                                </button>
-                                <small>{item.source_title}</small>
-                                <small>Scope: {item.scope}</small>
-                              </td>
-                              <td className="exam-evidence">
-                                {item.evidence_level}
-                              </td>
-                              <td>{item.importance}</td>
-                              <td>Not assessed</td>
-                              <td>
-                                <Link to={`/study?concept=${item.concept_id}`}>
-                                  Study
-                                </Link>
-                              </td>
+                      {shown.length > 0 && (
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>{t("Concept / source", "概念与来源")}</th>
+                              <th>{t("Evidence", "证据")}</th>
+                              <th>{t("Importance", "重要性")}</th>
+                              <th>{t("Mastery", "掌握度")}</th>
+                              <th>{t("Next", "下一步")}</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody>
+                            {shown.map((item) => (
+                              <tr
+                                key={item.concept_id}
+                                className={
+                                  topicId === item.concept_id ? "selected" : ""
+                                }
+                              >
+                                <td>
+                                  <button
+                                    className="exam-concept"
+                                    onClick={() => setTopicId(item.concept_id)}
+                                  >
+                                    {mapLabel(item.title)}
+                                  </button>
+                                  <small>{item.source_title}</small>
+                                  <small>
+                                    {t("Scope:", "范围")} {t(item.scope, ({unknown:"未知",in:"范围内",out:"范围外"})[item.scope])}
+                                  </small>
+                                </td>
+                                <td className="exam-evidence">
+                                  <span
+                                    className="topic-label"
+                                    aria-hidden="true"
+                                  >
+                                    {t("Evidence", "证据")}
+                                  </span>
+                                  {item.evidence_level}
+                                </td>
+                                <td>
+                                  <span
+                                    className="topic-label"
+                                    aria-hidden="true"
+                                  >
+                                    {t("Importance", "重要性")}
+                                  </span>
+                                  {t(item.importance,({unknown:"未知",low:"低",medium:"中",high:"高"})[item.importance])}
+                                </td>
+                                <td>
+                                  <span
+                                    className="topic-label"
+                                    aria-hidden="true"
+                                  >
+                                    {t("Mastery", "掌握度")}
+                                  </span>
+                                  {t("Not assessed", "未评估")}
+                                </td>
+                                <td>
+                                  <Link
+                                    to={`/study?concept=${item.concept_id}`}
+                                  >
+                                    {t("Study", "复习")}
+                                  </Link>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
                       {!shown.length && (
                         <div className="empty-state">
-                          No concepts match this view. Change the filter or add
-                          source-grounded concepts in Knowledge.
+                          {topicTotal ? (
+                            t("No matching concepts", "没有匹配的概念")
+                          ) : (
+                            <Link to="/knowledge">
+                              {t("Open Knowledge", "打开知识地图")}
+                            </Link>
+                          )}
                         </div>
                       )}
                     </div>
                     {topicTotal > topics.length && (
                       <button onClick={() => void moreTopics()} disabled={busy}>
-                        Load more concepts ({topics.length} of {topicTotal})
+                        {t("Load more concepts (", "加载更多概念（")}
+                        {topics.length} of {topicTotal})
                       </button>
                     )}
-                    <p className="source-note">
-                      Scope, evidence, importance and mastery are independent.
-                      Evidence labels do not predict exam questions. Search and
-                      filters apply to {topics.length} loaded concepts.
-                    </p>
+                    {topics.length < topicTotal && (
+                      <p className="source-note">
+                        {t(
+                          "Filters apply to loaded concepts only.",
+                          "仅筛选已载入的概念。",
+                        )}
+                      </p>
+                    )}
                     {topic && (
                       <ExamTopicEditor
                         topic={topic}
@@ -438,23 +487,25 @@ export function ExamPrepPage({ course }: { course: Course | null }) {
                   </section>
                   {routes.length > 0 && (
                     <section className="panel exam-routes">
-                      <h3>Reasoning routes</h3>
+                      <h3>{t("Reasoning routes", "推理路线")}</h3>
                       {routes.map((route) => (
                         <div className="exam-route" key={route.id}>
                           <span className="exam-route-number">
                             {route.position}
                           </span>
                           <div>
-                            <strong>{route.title}</strong>
+                            <strong>{prose(route.title)}</strong>
                             <small>
-                              {route.steps.length} reasoning steps · Mastery not
-                              assessed
+                              {route.steps.length} {t("steps", "步")}
                               {route.provenance === "reference_fixture" &&
-                                " · Unverified reference"}
+                                t(
+                                  " · Unverified reference",
+                                  " · 未核实的参考内容",
+                                )}
                             </small>
                           </div>
                           <Link to={`/knowledge?route=${route.id}`}>
-                            Open route
+                            {t("Open route", "打开路线")}
                           </Link>
                         </div>
                       ))}
@@ -473,8 +524,10 @@ export function ExamPrepPage({ course }: { course: Course | null }) {
                   />
                   {planStale && (
                     <div className="learning-notice" role="status">
-                      The plan predates your latest topic decision. Regenerate
-                      it to apply the change.
+                      {t(
+                        "Topic decisions changed. Regenerate your plan.",
+                        "考核重点已更改，请重新生成计划。",
+                      )}
                     </div>
                   )}
                   <ExamSettingsPanel

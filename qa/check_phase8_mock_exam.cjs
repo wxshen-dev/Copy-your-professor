@@ -49,7 +49,7 @@ async function main() {
     await page.setViewportSize({ width: 1440, height: 900 });
     await panel.getByRole("textbox", { name: "Answer" }).fill("Assignment addresses treatment bias; sampling addresses who enters the study.");
     await panel.getByRole("button", { name: "Save answer" }).click();
-    await panel.getByText("Answer saved in PostgreSQL").waitFor();
+    await panel.getByText("Answer saved.").waitFor();
     await page.reload();
     await panel.getByRole("button", { name: /1\/1 saved/ }).click();
     if (await panel.getByRole("textbox", { name: "Answer" }).inputValue() !== "Assignment addresses treatment bias; sampling addresses who enters the study.") throw new Error("Saved answer did not restore");
