@@ -33,9 +33,9 @@ That’s **selection bias**. A better starting point would be a random sample fr
 
 </details>
 
-[![SaidTwice knowledge map with Selection bias open beside two weeks of survey concepts, the classroom example, and a new gym survey question.](docs/selection-bias.png)](docs/selection-bias.png)
+[![Two-week Knowledge map with Selection bias open. A green pin marks the class focus, a gold pin marks Sample proportion as an exam cue, and the notebook shows a gym survey exercise.](docs/selection-bias.png)](docs/selection-bias.png)
 
-*The Knowledge screen running with fictional course data. [Read the sample notes](docs/survey-lesson.txt) or [open the full-size screenshot](docs/selection-bias.png).*
+*In this fictional course, follow the links from **Selection bias** to see which conclusions the survey supports. [Read the sample notes](docs/survey-lesson.txt) or [open the full-size screenshot](docs/selection-bias.png).*
 
 ## What should I study first?
 
@@ -147,7 +147,7 @@ Restart the API after installation. The speaker model lives in `data/models/`.
 
 ## Development
 
-[Architecture](docs/ARCHITECTURE.md) · [React and TypeScript frontend](frontend/src/) · [FastAPI backend](backend/app/) · [Alembic migrations](backend/alembic/versions/) · [Browser checks](qa/)
+[Architecture](docs/ARCHITECTURE.md) · [React and TypeScript frontend](frontend/src/) · [Design tokens](frontend/src/shared/ui/design/README.md) · [FastAPI backend](backend/app/) · [Alembic migrations](backend/alembic/versions/) · [Browser checks](qa/)
 
 Run from the repository root with PostgreSQL running. **Use an isolated `saidtwice_test` database.** The tests clear tables in `TEST_DATABASE_URL`. Never point it at your course database.
 
