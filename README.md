@@ -17,8 +17,8 @@
 
 ## Try the question
 
-> **Oct 5** · “80 out of 100 students at the library want longer hours. Who did the survey miss?”<br>
-> **Oct 12** · “Okay, now you’ve asked 1,000 students at the same door. Who did the survey miss?”
+> **Oct 5** · At the library entrance, 80 of 100 students say they want longer hours. Your professor asks, “The math is right. Who did the survey miss?”<br>
+> **Oct 12** · Someone suggests asking 1,000 students at the same door. Your professor asks again, “Who did the survey miss?”
 
 You wrote down **80%**. Your professor asked **who was missing**. Twice.
 
@@ -39,7 +39,7 @@ That’s **selection bias**. A better starting point would be a random sample fr
 
 ## What should I study first?
 
-In the sample lesson, the professor mentions one topic on the exam and spends two classes asking about another. SaidTwice keeps those clues separate.
+Start with two questions. **What did the professor say would be on the exam? What did they keep asking you to explain?** In the [sample notes](docs/survey-lesson.txt), those questions lead to different topics.
 
 | On the map | What you can check in the notes |
 | --- | --- |
@@ -47,14 +47,17 @@ In the sample lesson, the professor mentions one topic on the exam and spends tw
 | **Core concept** · Selection bias | The same question came up twice. Can you spot the problem when the library becomes a gym? |
 | **Supporting idea** · Weighting | The reading mentions it briefly. Can you weight a group that gave zero responses? |
 
-Repetition can make a topic worth reviewing. An **exam cue** needs an explicit exam mention. Open **Sources** to check the passage, then decide what belongs in **Exam Prep**. Only your instructor can confirm the exam scope.
+An **exam cue** needs an explicit exam mention. A follow-up question, a discussion, or feedback on an assignment can reveal a **core concept** even if the word “exam” never comes up. Open **Sources** to check the passage before choosing topics in **Exam Prep**. Only your instructor can confirm the exam scope.
+
+**Priority and difficulty are separate.** Weighting gets one line in the reading. Double the weight of all 100 responses and you still have no answers from nonvisitors. A difficult supporting idea can get a worked example and a **Try it** question without becoming an exam cue.
 
 ## From the first lecture to finals
 
 | When you’re thinking… | Open… |
 | --- | --- |
 | “Where’s the rubric for Friday?” | **Materials** to see this week’s work. **Find references** gathers related readings, instructions, and available grading criteria into a ZIP with a `Start here.html` index. |
-| “Wait, did she just say that again?” | **Live Classroom** to follow along, summarize the session, and save selected highlights as a map source. You can also use **No microphone**. |
+| “Which class is meeting today?” | **Live Classroom → This week** to pick a meeting in the current course, check its materials, or open Canvas. You can follow along with **No microphone**. |
+| “What did we cover on Monday?” | **Knowledge** to open a class by date. Monday and Wednesday keep separate tabs when both have mapped concepts. Switch to the course map for the bigger picture when available. |
 | “Did he say this would be on the exam?” | **Professor Lens** to check the evidence behind a suggested priority. |
 | “I know the definition. Can I use it?” | **Knowledge → Review by question** to work through the reasoning, then **Practice** to try a different example. |
 | “I’ve got 45 minutes.” | **Exam Prep** to set a time budget, choose topics, and build a review plan. Add the exam rules to start a self-reviewed mock exam. |
@@ -111,7 +114,9 @@ Open [SaidTwice](http://127.0.0.1:5173/) and check [API health](http://127.0.0.1
 1. **Try the sample without Canvas.** Choose **Courses → Add manual course**, then **Materials → Upload files**. Select [survey-lesson.txt](docs/survey-lesson.txt) from the `docs` folder. Browsing your materials works without AI.
 2. **Enable AI for map generation.** Sign in to Codex CLI or Claude Code on this computer. Set `STUDY_CLI_ENABLED=true` in `.env`, restart the API, and check **Settings → Local AI tools**.
 3. **Generate a preview.** In **Knowledge → Generate map**, select the notes and provider, review what will be sent, then choose **Generate preview**. Check the suggestions before choosing **Add to Knowledge**.
-4. **Look for the repeated question.** Open the concept about selection bias and check **Sources**. Can you find both lectures? The exact map and practice questions will vary.
+4. **Look for the repeated question.** Open the concept about selection bias and check **Sources**. Can you find both mentions? The sample is one text file. Generated concepts and practice questions will vary.
+
+**After a real class**, review the recap in **Live Classroom**, select the highlights you want, and choose **Save as map source → Open Knowledge**. If you have permission and want the model to consider the full discussion, select **Include full transcript in local materials** before saving. You can review the sources again before generating the map.
 
 **Bringing your own course?** Set `CANVAS_BASE_URL` to your school’s HTTPS origin and `CANVAS_TOKEN` to your token in `.env`. Restart the API, open **Settings → Test read-only connection**, preview the course, add it, and choose **Sync sources**.
 
