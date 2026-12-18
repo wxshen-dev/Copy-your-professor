@@ -219,7 +219,6 @@ export function Courses({
                   maxLength={200}
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder={t("Research Methods", "研究方法")}
                 />
               </label>
               <label>
@@ -228,7 +227,6 @@ export function Courses({
                   maxLength={40}
                   value={code}
                   onChange={(event) => setCode(event.target.value)}
-                  placeholder="BIO 101"
                 />
               </label>
               <label>
@@ -237,7 +235,6 @@ export function Courses({
                   maxLength={80}
                   value={term}
                   onChange={(event) => setTerm(event.target.value)}
-                  placeholder={t("Fall 2026", "2026 秋季")}
                 />
               </label>
               <label>

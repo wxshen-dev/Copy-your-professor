@@ -125,6 +125,7 @@ function Workspace() {
   const navigate = useNavigate();
   const location = useLocation();
   const [courses, setCourses] = useState<Course[]>([]);
+  const [offPageCourse, setOffPageCourse] = useState<Course | null>(null);
   const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState<number | null>(() => {
     if (location.pathname === "/materials") {
@@ -144,9 +145,12 @@ function Workspace() {
     try {
       const page = await api.courses();
       setCourses(page.items);
+      setOffPageCourse(null);
       setTotal(page.total);
       setSelected((current) =>
-        current && page.items.some((c) => c.id === current)
+        current &&
+        (page.total > page.items.length ||
+          page.items.some((c) => c.id === current))
           ? current
           : (page.items[0]?.id ?? null),
       );
@@ -175,7 +179,26 @@ function Workspace() {
     window.localStorage.removeItem("cyp_course_id");
   }, [selected]);
 
-  const activeCourse = courses.find((course) => course.id === selected) ?? null;
+  // A saved selection or Today link can point beyond the loaded course list.
+  // Keep it separate so the next page still uses the correct list offset.
+  const listed = courses.find((course) => course.id === selected);
+  const activeCourse =
+    listed ?? (offPageCourse?.id === selected ? offPageCourse : null);
+  useEffect(() => {
+    if (!selected || activeCourse || courses.length >= total) return;
+    let current = true;
+    api.course(selected).then(
+      (course) => {
+        if (current) setOffPageCourse(course);
+      },
+      (error: Error) => {
+        if (current) setCourseError(error.message);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [selected, activeCourse, courses, total]);
   return (
     <div className="app">
       <aside className="sidebar">
