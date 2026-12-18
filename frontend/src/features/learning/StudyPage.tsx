@@ -1,3 +1,6 @@
+import {useMapText} from "../../shared/ui/MapLanguage";
+import { StudyExplanation } from "../../shared/ui/StudyExplanation";
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
@@ -12,6 +15,9 @@ import "./learning.css";
 import "./study.css";
 
 export function StudyPage({ course }: { course: Course | null }) {
+  const { t } = useLanguage();
+  const {label}=useMapText();
+
   const [params, setParams] = useSearchParams();
   const conceptId = Number(params.get("concept"));
   const [concepts, setConcepts] = useState<StudyOption[]>([]);
@@ -23,6 +29,7 @@ export function StudyPage({ course }: { course: Course | null }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const detail = context?.concept;
+ const {prose}=useMapText(detail?.translations);
 
   useEffect(() => {
     setConcepts([]);
@@ -84,7 +91,7 @@ export function StudyPage({ course }: { course: Course | null }) {
       setAttempts(history.items);
       setAnswer("");
       setNotice(
-        "Your recall was saved as student work. Confidence is separate from assessed mastery.",
+        t("Recall saved. Mastery unchanged.", "回忆已保存，掌握度不变。"),
       );
     } catch (issue) {
       setError((issue as Error).message);
@@ -93,21 +100,12 @@ export function StudyPage({ course }: { course: Course | null }) {
     }
   }
 
-  const parts = detail?.explanation_parts?.length
-    ? detail.explanation_parts
-    : detail && [
-        {
-          title: detail.title,
-          what: detail.what_text || "",
-          why: detail.why_text || "",
-          example: detail.example_text || "",
-          english: detail.english_text || "",
-        },
-      ];
-
   return (
     <>
-      <Heading course={course} title="Study" />
+      <Heading
+        course={course}
+        title={t("Study", "复习")}
+      />
       {!course ? (
         <CourseNeeded />
       ) : (
@@ -122,19 +120,12 @@ export function StudyPage({ course }: { course: Course | null }) {
               {notice}
             </div>
           )}
-          {detail?.provenance === "reference_fixture" && (
-            <div className="learning-notice">
-              Reference study card · imported analysis is unverified. Source
-              excerpts and professor-like claims need independent confirmation.
-              Mastery starts unassessed.
-            </div>
-          )}
           {!detail && !concepts.length && !conceptId ? (
             !error && (
               <section className="panel learning-empty">
-                <h2>No concepts to review yet</h2>
+                <h2>{t("No concepts to review yet", "暂无可复习的概念")}</h2>
                 <Link className="link-button" to="/knowledge">
-                  Open Knowledge
+                  {t("Open Knowledge", "打开知识地图")}
                 </Link>
               </section>
             )
@@ -142,187 +133,146 @@ export function StudyPage({ course }: { course: Course | null }) {
             <div className="study-layout">
               <div>
                 <section className="panel study-card study-rich-card">
-                  <label className="eyebrow" htmlFor="study-concept">
-                    CHOOSE CONCEPT
-                  </label>
-                  <select
-                    id="study-concept"
-                    value={conceptId || ""}
-                    onChange={(event) =>
-                      setParams({ concept: event.target.value })
-                    }
-                  >
-                    {detail &&
-                      !concepts.some((item) => item.id === detail.id) && (
-                        <option value={detail.id}>{detail.title}</option>
+                  <div className="study-title-row">
+                    <select
+                      aria-label={t("Choose concept", "选择概念")}
+                      id="study-concept"
+                      value={conceptId || ""}
+                      onChange={(event) =>
+                        setParams({ concept: event.target.value })
+                      }
+                    >
+                      {detail &&
+                        !concepts.some((item) => item.id === detail.id) && (
+                          <option value={detail.id}>{label(detail.title)}</option>
+                        )}
+                      {concepts.length ? (
+                        concepts.map((item) => (
+                          <option value={item.id} key={item.id}>
+                            {label(item.title)}
+                          </option>
+                        ))
+                      ) : (
+                        <option value="">{t("No concepts", "暂无概念")}</option>
                       )}
-                    {concepts.length ? (
-                      concepts.map((item) => (
-                        <option value={item.id} key={item.id}>
-                          {item.title}
-                        </option>
-                      ))
-                    ) : (
-                      <option value="">No concepts</option>
+                    </select>
+                    {detail && (
+                      <span key={detail.id} className="motion-rise">
+                        {detail.evidence_level}
+                        {detail.provenance === "reference_fixture" &&
+                          t(" · Unverified reference", " · 未核实的参考资料")}
+                      </span>
                     )}
-                  </select>
+                  </div>
                   {detail ? (
                     <>
-                      <div
-                        className="study-title-row motion-rise"
-                        key={detail.id}
-                      >
-                        <h2>{detail.title}</h2>
-                        <span>
-                          {detail.evidence_level} ·{" "}
-                          {detail.provenance === "reference_fixture"
-                            ? "Reference analysis"
-                            : "Course study card"}
-                        </span>
-                      </div>
                       {detail.why_matters && (
                         <p className="study-why-matters">
-                          {detail.why_matters}
+                          {prose(detail.why_matters)}
                         </p>
                       )}
                       <p
                         className="study-summary motion-fade"
                         key={"summary-" + detail.id}
                       >
-                        {detail.summary}
+                        {prose(detail.summary)}
                       </p>
+                      <StudyExplanation key={detail.id} concept={detail} />
                       <div className="study-source-block">
-                        <div className="eyebrow">
-                          ORIGINAL SOURCE · {detail.source_title}
-                        </div>
-                        <p>
-                          <Locator
-                            kind={detail.locator_kind}
-                            index={detail.locator_index}
-                          />
-                        </p>
+                        <header>
+                          <div className="eyebrow">
+                            {t("ORIGINAL SOURCE ·", "原文 ·")}{" "}
+                            {detail.source_title}
+                          </div>
+                          <p>
+                            <Locator
+                              kind={detail.locator_kind}
+                              index={detail.locator_index}
+                            />
+                          </p>
+                        </header>
                         <blockquote>
                           {detail.source_text ||
-                            "Source text unavailable; inspect the original material."}
+                            t(
+                              "Source text unavailable; inspect the original material.",
+                              "无法读取文本，请查看原件。",
+                            )}
                         </blockquote>
                       </div>
-                      <div className="study-explanations">
-                        {parts?.some(
-                          (part) =>
-                            part.what ||
-                            part.why ||
-                            part.example ||
-                            part.english,
-                        ) ? (
-                          parts.map((part, index) => (
-                            <details
-                              key={`${part.title}-${index}`}
-                              open={index === 0}
-                            >
-                              <summary>{part.title}</summary>
-                              {part.what && (
-                                <p>
-                                  <strong>What · </strong>
-                                  {part.what}
-                                </p>
-                              )}
-                              {part.why && (
-                                <p>
-                                  <strong>Why · </strong>
-                                  {part.why}
-                                </p>
-                              )}
-                              {part.example && (
-                                <p>
-                                  <strong>Example · </strong>
-                                  {part.example}
-                                </p>
-                              )}
-                              {part.english && (
-                                <p className="study-english">
-                                  <strong>Say it in English</strong>
-                                  <br />
-                                  {part.english}
-                                </p>
-                              )}
-                            </details>
-                          ))
-                        ) : (
-                          <p className="study-missing">
-                            No course explanation has been written yet. Use the
-                            source and add a grounded explanation in Knowledge.
-                          </p>
-                        )}
-                      </div>
-                      {detail.traps_text && (
-                        <div className="study-trap">
-                          <strong>COMMON MISTAKE</strong>
-                          <p>{detail.traps_text}</p>
-                        </div>
-                      )}
                     </>
                   ) : (
-                    <p>Add a concept in Knowledge to start studying.</p>
+                    <p role="status">
+                      {t("Loading concept…", "正在加载概念…")}
+                    </p>
                   )}
                 </section>
+              </div>
+              <aside>
                 {detail && (
                   <form
                     className="panel recall-form"
                     onSubmit={(event) => void save(event)}
                   >
-                    <h3>Active recall</h3>
-                    <p>
-                      Explain the idea in your own words. Your response is saved
-                      as student work.
-                    </p>
+                    <h3>{t("Active recall", "主动回忆")}</h3>
                     <label>
-                      Your answer
+                      {t("Explain it in your own words", "用自己的话解释")}
                       <textarea
                         required
-                        rows={6}
+                        rows={5}
                         maxLength={10000}
                         value={answer}
                         onChange={(event) => setAnswer(event.target.value)}
                       />
                     </label>
-                    <label>
-                      Your confidence
-                      <select
-                        value={rating}
-                        onChange={(event) =>
-                          setRating(
-                            event.target.value as Attempt["self_rating"],
-                          )
-                        }
-                      >
-                        <option value="unsure">Unsure</option>
-                        <option value="partial">Partly confident</option>
-                        <option value="confident">Confident</option>
-                      </select>
-                    </label>
-                    <div className="study-recall-actions">
-                      <button
-                        className="primary"
-                        disabled={saving || !answer.trim()}
-                      >
-                        Save recall
-                      </button>
-                      {context?.practice_route_id && (
-                        <Link
-                          className="link-button"
-                          to={`/practice?route=${context.practice_route_id}`}
+                    <div className="recall-controls">
+                      <label>
+                        {t("Your confidence", "你的把握程度")}
+                        <select
+                          value={rating}
+                          onChange={(event) =>
+                            setRating(
+                              event.target.value as Attempt["self_rating"],
+                            )
+                          }
                         >
-                          Practice reasoning route
-                        </Link>
-                      )}
+                          <option value="unsure">
+                            {t("Unsure", "没有把握")}
+                          </option>
+                          <option value="partial">
+                            {t("Partly confident", "有一些把握")}
+                          </option>
+                          <option value="confident">
+                            {t("Confident", "有把握")}
+                          </option>
+                        </select>
+                      </label>
+                      <div className="study-recall-actions">
+                        <button
+                          className="primary"
+                          disabled={saving || !answer.trim()}
+                        >
+                          {t("Save recall", "保存回忆")}
+                        </button>
+                        {context?.practice_route_id && (
+                          <Link
+                            className="link-button"
+                            to={`/practice?route=${context.practice_route_id}`}
+                          >
+                            {t("Practice reasoning route", "练习推理路线")}
+                          </Link>
+                        )}
+                      </div>
                     </div>
                   </form>
                 )}
-              </div>
-              <aside>
                 {!!context?.signals.length && (
                   <section className="panel study-context-panel">
-                    <h3>Professor context</h3>
+                    <h3 className="study-evidence-title">
+                      {t("Professor context", "教授重点")}
+                      <Link to={`/knowledge?concept=${context.concept.id}`}>
+                        {t("View in map", "在地图中查看")}
+                      </Link>
+                    </h3>
                     {context.signals.map((signal) => (
                       <div className="study-signal" key={signal.id}>
                         <small>
@@ -335,50 +285,42 @@ export function StudyPage({ course }: { course: Course | null }) {
                         {signal.claim_text !== signal.rationale && (
                           <blockquote>{signal.claim_text}</blockquote>
                         )}
-                        <Link to={`/knowledge?concept=${detail?.id}`}>
-                          Inspect evidence and source
-                        </Link>
                       </div>
                     ))}
                   </section>
                 )}
                 {!!context?.related.length && (
                   <section className="panel study-context-panel">
-                    <h3>Connected concepts</h3>
+                    <h3>{t("Connected concepts", "关联概念")}</h3>
                     {context.related.map((item) => (
                       <Link
                         className="study-related"
                         key={`${item.id}-${item.direction}`}
                         to={`/study?concept=${item.id}`}
                       >
-                        <strong>{item.title}</strong>
+                        <strong>{label(item.title)}</strong>
                         <span>
                           {item.direction === "outgoing" ? "→" : "←"}{" "}
-                          {item.relation}
+                          {label(item.relation)}
                         </span>
                       </Link>
                     ))}
                   </section>
                 )}
-                <section className="panel study-context-panel">
-                  <h3>Your evidence of learning</h3>
-                  {attempts.length ? (
-                    attempts.map((item) => (
+                {attempts.length > 0 && (
+                  <section className="panel study-context-panel study-history">
+                    <h3>{t("Recall history", "回忆记录")}</h3>
+                    {attempts.map((item) => (
                       <div className="attempt-row" key={item.id}>
                         <small>
-                          {new Date(item.created_at).toLocaleString()} ·
-                          Self-rated {item.self_rating}
+                          {new Date(item.created_at).toLocaleString()}{" "}
+                          {t("· Self-rated", "· 自评")} {t(item.self_rating,({confident:"有把握",unsure:"没有把握",partial:"有一些把握"})[item.self_rating])}
                         </small>
                         <p>{item.answer_text}</p>
                       </div>
-                    ))
-                  ) : (
-                    <>
-                      <p>Not assessed</p>
-                      <small>Reading alone does not establish mastery.</small>
-                    </>
-                  )}
-                </section>
+                    ))}
+                  </section>
+                )}
               </aside>
             </div>
           )}

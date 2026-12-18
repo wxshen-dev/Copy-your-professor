@@ -22,7 +22,7 @@ async function main() {
   await page.goto(`http://127.0.0.1:5173/study?concept=${concept.id}`);
   await page.getByRole("heading", { name: "Study", exact: true }).waitFor();
   await page.getByRole("heading", { name: "Professor context" }).waitFor();
-  await page.getByText("Reference study card", { exact: false }).waitFor();
+  await page.getByText("Unverified reference", { exact: false }).waitFor();
   await page.getByRole("link", { name: "Practice reasoning route" }).waitFor();
   for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
     await page.setViewportSize({ width, height });
@@ -31,14 +31,19 @@ async function main() {
     if (extent[0] > extent[1]) throw new Error(`Study overflows ${width}: ${extent}`);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("link", { name: "View in map", exact: true }).click();
+  await page.locator(".focus-anchor").filter({ hasText: concept.title }).waitFor();
+  await page.getByRole("button", { name: "Back to map" }).click();
+  await page.locator(`#map-concept-${concept.id}.selected:focus`).waitFor();
+  await page.goBack();
   const connected = page.locator(".study-related").first();
   await connected.click();
   await page.getByRole("heading", { name: "Professor context" }).waitFor();
   if (!page.url().includes("concept=")) throw new Error("Related concept navigation failed");
   await page.goto(`http://127.0.0.1:5173/study?concept=${concept.id}`);
-  await page.getByLabel("Your answer").fill("Assignment controls treatment conditions; its link to internal validity differs from how participants are selected.");
+  await page.getByLabel("Explain it in your own words").fill("Assignment controls treatment conditions; its link to internal validity differs from how participants are selected.");
   await page.getByRole("button", { name: "Save recall" }).click();
-  await page.getByText("Your recall was saved", { exact: false }).waitFor();
+  await page.getByText("Recall saved.", { exact: false }).waitFor();
   await page.reload();
   await page.getByText("Assignment controls treatment conditions", { exact: false }).waitFor();
   await page.getByRole("link", { name: "Practice reasoning route" }).click();

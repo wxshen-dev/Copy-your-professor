@@ -3,9 +3,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
 }
-.study-title-row h2 {
-  margin: 4px 0 10px;
+.study-title-row select {
+  min-width: 0;
+  flex: 1 1 165px;
 }
 .study-title-row span {
   font-size: 11px;
@@ -26,12 +28,18 @@
   padding-top: 15px;
   margin-top: 14px;
 }
+.study-source-block header {
+  display: flex;
+  align-items: center;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+}
 .study-source-block p {
-  margin: 6px 0;
+  margin: 0;
   font-size: 12px;
 }
 .study-source-block blockquote {
-  max-height: 210px;
+  max-height: 9.3em;
   overflow: auto;
 }
 .study-explanations {
@@ -99,7 +107,16 @@
   padding: 8px;
   background: #fffefa;
 }
-.study-signal a {
+.study-evidence-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.study-evidence-title a {
+  font-size: 13px;
+  font-weight: 600;
   color: var(--green);
 }
 .study-related {
@@ -115,16 +132,82 @@
 }
 .study-related span {
   color: var(--muted);
-  text-align: right;
+  text-align: left;
 }
 .study-recall-actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
 }
-@media (max-width: 700px) {
-  .study-rich-card .study-title-row {
-    align-items: start;
-    flex-direction: column;
-  }
+
+.study-layout > div,
+.study-layout aside,
+.study-layout .panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.study-card .study-title-row select,
+.study-card .study-explanation select {
+  margin: 0;
+}
+.study-card .study-title-row select {
+  font-weight: 650;
+  font-size: 16px;
+}
+.study-card .study-source-block blockquote {
+  padding: 0;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+.study-history {
+  max-height: 320px;
+  overflow: auto;
+}
+.study-related {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  line-height: 1.5;
+}
+.study-related:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+.study-context-panel h3:has(+ .study-related) {
+  margin-bottom: 0;
+}
+.study-layout .recall-form h3 {
+  margin: 0 0 14px;
+}
+.study-layout .recall-form label {
+  margin: 0 0 12px;
+}
+.study-layout .recall-form label:has(select) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.study-layout .recall-form select {
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 146px;
+}
+.study-recall-actions {
+  justify-content: flex-end;
+}
+.recall-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.study-layout .recall-controls label:has(select) {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.study-layout .recall-controls select {
+  flex: 1 1 126px;
+}
+.study-recall-actions {
+  margin-left: auto;
 }
