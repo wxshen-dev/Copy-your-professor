@@ -16,6 +16,26 @@ function days(time: number, offset: number) {
 function monday(time: number) {
   return days(time, -((new Date(time).getDay() + 6) % 7));
 }
+// Timetables can number individual meetings instead of teaching weeks.
+// Keep the source number intact for looking up modules and notices.
+export function teachingWeeks(slots: ClassSlot[]) {
+  const weeks = new Map<number, number>();
+  let multiple = false;
+  for (const slot of slots) {
+    if (slot.source === "announcement") continue;
+    const key = monday(Date.parse(slot.start));
+    const prior = weeks.get(key);
+    if (prior === undefined) weeks.set(key, slot.number);
+    else if (prior !== slot.number) multiple = true;
+  }
+  // One rescheduled meeting must not renumber the rest of the term.
+  if (!multiple) return (slot: ClassSlot) => slot.number;
+  let number = slots[0].number;
+  for (const key of weeks.keys()) weeks.set(key, number++);
+  return (slot: ClassSlot) =>
+    weeks.get(monday(Date.parse(slot.start))) ?? slot.number;
+}
+
 export function current(slot: ClassSlot, time: number) {
   return (
     !!slot.end && Date.parse(slot.start) <= time && time < Date.parse(slot.end)
@@ -24,6 +44,7 @@ export function current(slot: ClassSlot, time: number) {
 
 export function WeekSchedule({
   slots,
+  weekFor,
   slot,
   week,
   changeWeek,
@@ -35,6 +56,7 @@ export function WeekSchedule({
   modified,
 }: {
   slots: ClassSlot[];
+  weekFor: (slot: ClassSlot) => number;
   slot?: ClassSlot;
   week: number | null;
   changeWeek: (day: number | null) => void;
@@ -153,6 +175,7 @@ export function WeekSchedule({
       >
         {rows.map((s) => {
           const live = current(s, now);
+          const weekNumber = weekFor(s);
           const name =
             s.module_title || t("Class ", "第 ") + s.number + t("", " 节");
           return (
@@ -171,7 +194,7 @@ export function WeekSchedule({
                 title={name}
               >
                 <strong className="class-week">
-                  {t("Week " + s.number, "第 " + s.number + " 周")}
+                  {t("Week " + weekNumber, "第 " + weekNumber + " 周")}
                 </strong>
                 <span className="class-date">
                   {day.format(Date.parse(s.start))}
@@ -181,7 +204,7 @@ export function WeekSchedule({
                   {s.end && " – " + clock.format(Date.parse(s.end))}
                 </span>
                 <strong className="class-topic">
-                  {classTopic(name, s.number)}
+                  {classTopic(name, weekNumber)}
                 </strong>
                 {live && (
                   <b className="class-now">{t("Current class", "当前课程")}</b>

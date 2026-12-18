@@ -137,7 +137,9 @@ async function main() {
           const slots = Array.from(
             { length: id === 1 ? 10 : id === 2 ? 100 : 0 },
             (_, i) => {
-              const day = new Date(Date.UTC(2026, 0, 1 + i))
+              const moved = id === 2 && i === 3;
+              const offset = id === 1 ? i : 7 * i - (moved ? 6 : 0);
+              const day = new Date(Date.UTC(2026, 0, 1 + offset))
                 .toISOString()
                 .slice(0, 10);
               return {
@@ -151,7 +153,7 @@ async function main() {
                   " · " +
                   (i % 2 ? "Week 主题 " + "X".repeat(150) : "A"),
                 canvas_url: "https://school.example.edu/courses/" + id,
-                source: "reviewed",
+                source: moved ? "announcement" : "reviewed",
                 source_id: 1,
               };
             },
@@ -208,12 +210,16 @@ async function main() {
       );
       if (count) {
         assert.equal(
+          await rows.nth(3).locator(".class-week").innerText(),
+          id === 1 ? "Week 1" : "Week 4",
+        );
+        assert.equal(
           await rows.first().locator(".class-week").innerText(),
           "Week 1",
         );
         assert.equal(
           await rows.last().locator(".class-week").innerText(),
-          "Week " + count,
+          id === 1 ? "Week 2" : "Week " + count,
         );
       }
       assert.equal(

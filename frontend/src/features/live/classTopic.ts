@@ -1,7 +1,10 @@
 // Keep the source wording. A teaching week and a module number can differ.
 export function classTopic(name: string, week?: number) {
   const title = name.trim();
-  const module = /^(module\s+(\d+))\s*[:|：–—-]\s*(.+)$/i.exec(title);
+  const module =
+    /^((?:module|week|session|unit|lecture|lesson|class|wk\.?|M)\s*#?\s*(\d+))\s*[:|：–—-]\s*(.+)$/i.exec(
+      title,
+    );
   if (!module) return title;
   const [, label, number, body] = module;
   const topics = body

@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { FullName } from "../../shared/ui/FullName";
 import { classTopic } from "./classTopic";
-import { WeekSchedule, current } from "./WeekSchedule";
+import { WeekSchedule, current, teachingWeeks } from "./WeekSchedule";
 import { CalendarDays, Files, Plus } from "lucide-react";
 import { api, type Course } from "../../shared/api";
 import { type ClassSlot, type ClassContext } from "../../shared/api/live";
@@ -108,6 +108,8 @@ export function ClassSetup({
   const [issue, setIssue] = useState("");
   const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(true);
+  const weekFor = useMemo(() => teachingWeeks(slots), [slots]);
+  const weekNumber = slot && weekFor(slot);
 
   const label = (s: ClassSlot) =>
     new Date(s.start).toLocaleString(t("en-US", "zh-CN"), {
@@ -187,7 +189,7 @@ export function ClassSetup({
             <CalendarDays size={17} />
             <strong>
               {slot
-                ? t("Week " + slot.number, "第 " + slot.number + " 周")
+                ? t("Week " + weekNumber, "第 " + weekNumber + " 周")
                 : t("Class", "课堂")}
             </strong>
             {slot && <span>{label(slot)}</span>}
@@ -198,7 +200,7 @@ export function ClassSetup({
           <div className="class-subject">
             <FullName
               name={heading}
-              display={classTopic(heading, slot?.number)}
+              display={classTopic(heading, weekNumber)}
             />
           </div>
         </div>
@@ -249,7 +251,7 @@ export function ClassSetup({
         {children}
       </section>
       <WeekSchedule
-        {...{ slots, slot, week, changeWeek, now, disabled }}
+        {...{ slots, slot, week, weekFor, changeWeek, now, disabled }}
         course={course}
         select={(s) => replaceContext(() => onSelect(s))}
         refresh={refresh}
