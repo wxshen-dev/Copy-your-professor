@@ -108,6 +108,7 @@ async function measureSubmission(el) {
       for (const n of [10, 100]) {
         await p.goto(start + "materials");
         assert.equal(await p.locator("#course-select").count(), 0);
+        if (width <= 760) await btn("Navigation menu").click();
         await p.getByRole("link", { name: "Courses", exact: true }).click();
         await p
           .locator(".course-card")
@@ -127,7 +128,8 @@ async function measureSubmission(el) {
         );
         await btn("This week").press("Enter");
         await p.getByText("No materials scheduled this week").waitFor();
-        await btn("Browse all materials").click();
+        assert.equal(await btn("Browse all materials").count(), 0);
+        await btn("All materials").click();
         await count.filter({ hasText: n + 1 + " items" }).waitFor();
         assert.equal(await btn("By type").count(), 0);
         assert.equal(await btn("Paste text").count(), 0);
@@ -196,6 +198,7 @@ async function measureSubmission(el) {
         assert.deepEqual(await height(), base);
         console.log("stable layout", width, n, base, "restored", pos);
       }
+      if (width <= 760) await btn("Navigation menu").click();
       await p.getByRole("link", { name: "Knowledge", exact: true }).click();
       await btn("Add concept").click();
       await p

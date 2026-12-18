@@ -1,3 +1,5 @@
+import { useMaterialLabel } from "./materialLanguage";
+import { useLanguage } from "../../shared/ui/Language";
 import {
   useEffect,
   useLayoutEffect,
@@ -81,6 +83,8 @@ function Pager({
   total: number;
   onMove: (offset: number) => void;
 }) {
+  const { t } = useLanguage();
+
   if (total <= limit) return null;
   return (
     <div className="library-pages">
@@ -88,7 +92,7 @@ function Pager({
         disabled={!offset}
         onClick={() => onMove(Math.max(0, offset - limit))}
       >
-        Previous
+        {t("Previous", "上一页")}
       </button>
       <span>
         {offset + 1}–{Math.min(offset + limit, total)} of {total}
@@ -97,7 +101,7 @@ function Pager({
         disabled={offset + limit >= total}
         onClick={() => onMove(offset + limit)}
       >
-        Next
+        {t("Next", "下一页")}
       </button>
     </div>
   );
@@ -114,6 +118,9 @@ export function SourceInventory({
   onFilters,
   onManage,
 }: Props) {
+  const { t } = useLanguage();
+
+  const label = useMaterialLabel();
   const [input, setInput] = useState(query.search);
   const list = useRef<HTMLDivElement>(null);
   const folders = useRef<HTMLDivElement>(null);
@@ -137,10 +144,10 @@ export function SourceInventory({
   const work = query.view === "work";
   const week = query.view === "week";
   const directoryTitle = work
-    ? "Submission status"
+    ? t("Submission status", "提交情况")
     : categories
-      ? "Purpose groups"
-      : "Modules";
+      ? t("Purpose groups", "用途分组")
+      : t("Modules", "模块");
   // When a filter leaves one status and the identical online roll-up,
   // present the files directly instead of two links to the same list.
   const sameOnlineGroup =
@@ -225,7 +232,7 @@ export function SourceInventory({
     onQuery({ group: key, detail: id, group_offset: query.group_offset });
   }
   return (
-    <section className="inventory" aria-label="Library">
+    <section className="inventory" aria-label={t("Library", "资料库")}>
       <div
         className="inventory-header"
         hidden={
@@ -240,14 +247,14 @@ export function SourceInventory({
         <div
           className="library-tabs"
           role="group"
-          aria-label="Organize sources"
+          aria-label={t("Organize sources", "资料视图")}
         >
           {(Object.keys(views) as LibraryQuery["view"][]).map((view) =>
             (view === "module" && !page?.module_count) ||
             (view === "work" && !work && !page?.work_count) ? null : (
               <button
                 key={view}
-                aria-label={views[view][0]}
+                aria-label={label(views[view][0])}
                 aria-pressed={query.view === view}
                 onClick={() =>
                   onQuery(
@@ -263,8 +270,8 @@ export function SourceInventory({
                   )
                 }
               >
-                <span>{views[view][0]}</span>
-                <span className="short-view">{views[view][1]}</span>
+                <span>{label(views[view][0])}</span>
+                <span className="short-view">{label(views[view][1])}</span>
               </button>
             ),
           )}
@@ -273,17 +280,22 @@ export function SourceInventory({
           <div className="library-search">
             <Search size={16} aria-hidden />
             <input
-              aria-label="Find material or module"
-              placeholder="Search"
+              aria-label={t("Find material or module", "搜索资料或模块")}
+              placeholder={t("Search", "搜索")}
               title={
-                work ? "Find assignment or module" : "Find material or module"
+                work
+                  ? t("Find assignment or module", "搜索作业或模块")
+                  : t("Find material or module", "搜索资料或模块")
               }
               value={input}
               maxLength={200}
               onChange={(e) => setInput(e.target.value)}
             />
             {input && (
-              <button aria-label="Clear search" onClick={() => setInput("")}>
+              <button
+                aria-label={t("Clear search", "清除搜索")}
+                onClick={() => setInput("")}
+              >
                 <X size={15} />
               </button>
             )}
@@ -291,8 +303,8 @@ export function SourceInventory({
           {facetCount > 0 && (
             <button
               className="reset-facets"
-              title="Clear filters"
-              aria-label="Clear active filters"
+              title={t("Clear filters", "清除筛选")}
+              aria-label={t("Clear active filters", "清除当前筛选")}
               onClick={() => onQuery(clearFacets)}
             >
               <X size={15} />
@@ -305,7 +317,7 @@ export function SourceInventory({
               aria-pressed={facetCount > 0}
               aria-haspopup="dialog"
             >
-              <SlidersHorizontal size={15} /> Filters
+              <SlidersHorizontal size={15} /> {t("Filters", "筛选")}
               {facetCount > 0 ? " (" + facetCount + ")" : ""}
             </button>
           )}
@@ -313,11 +325,11 @@ export function SourceInventory({
             className="library-sort"
             hidden={page?.total === 1}
             data-custom={query.sort !== (work || week ? "due" : "course")}
-            title="Sort sources"
+            title={t("Sort sources", "资料排序")}
           >
             <ArrowDownAZ size={16} aria-hidden />
             <select
-              aria-label="Sort sources"
+              aria-label={t("Sort sources", "资料排序")}
               value={query.sort}
               onChange={(e) =>
                 onQuery({
@@ -328,10 +340,10 @@ export function SourceInventory({
                 })
               }
             >
-              <option value="due">Due date</option>
-              <option value="course">Course order</option>
-              <option value="title">Title A–Z</option>
-              <option value="recent">Recently added</option>
+              <option value="due">{t("Due date", "截止日期")}</option>
+              <option value="course">{t("Course order", "课程顺序")}</option>
+              <option value="title">{t("Title A–Z", "按标题排序")}</option>
+              <option value="recent">{t("Recently added", "最近添加")}</option>
             </select>
           </label>
         </div>
@@ -362,17 +374,21 @@ export function SourceInventory({
               return (
                 <div key={group.key} className="library-group">
                   {work && group.key === "All online work" && (
-                    <div className="unfiled">Across statuses</div>
+                    <div className="unfiled">
+                      {t("Across statuses", "所有状态")}
+                    </div>
                   )}
                   {query.view === "module" &&
                     !isModule &&
                     (i === 0 ||
                       page.groups[i - 1].key.startsWith("module-")) && (
-                      <div className="unfiled">Outside modules</div>
+                      <div className="unfiled">
+                        {t("Outside modules", "模块之外")}
+                      </div>
                     )}
                   <button
                     className="directory-link"
-                    title={group.title}
+                    title={isModule ? group.title : label(group.title)}
                     aria-current={
                       current && (wide || !categories) ? "true" : undefined
                     }
@@ -404,7 +420,9 @@ export function SourceInventory({
                     }}
                   >
                     <Icon size={18} aria-hidden />
-                    <strong className="indicator-label">{group.title}</strong>
+                    <strong className="indicator-label">
+                      {isModule ? group.title : label(group.title)}
+                    </strong>
 
                     <span>{group.count}</span>
                     <ChevronRight size={16} aria-hidden />
@@ -466,10 +484,10 @@ export function SourceInventory({
               >
                 <ArrowLeft size={15} />
                 {work
-                  ? "All statuses"
+                  ? t("All statuses", "全部状态")
                   : categories
-                    ? "Purposes"
-                    : "All modules"}
+                    ? t("Purposes", "用途")
+                    : t("All modules", "全部模块")}
               </button>
             )}
             <FullName
@@ -477,7 +495,9 @@ export function SourceInventory({
               name={
                 detail
                   ? childPurposeLabel(active.title, detail.title)
-                  : active.title
+                  : active.key.startsWith("module-")
+                    ? active.title
+                    : label(active.title)
               }
             />
             <span>{count}</span>
@@ -486,7 +506,7 @@ export function SourceInventory({
         <div ref={list} className="library-scroll" aria-busy={loading}>
           {loading && (
             <div className="library-loading" role="status">
-              Loading materials…
+              {t("Loading materials…", "加载资料中…")}
             </div>
           )}
           {!loading && page && !page.matched && (
@@ -494,30 +514,33 @@ export function SourceInventory({
               <Folder size={25} />
               <strong>
                 {filtering
-                  ? "No matches"
+                  ? t("No matches", "没有匹配项")
                   : work
-                    ? "No submission records"
+                    ? t("No submission records", "暂无提交记录")
                     : week
                       ? query.week_offset === 0
-                        ? "No materials scheduled this week"
-                        : "No materials scheduled for these dates"
-                      : "Your library is empty"}
+                        ? t(
+                            "No materials scheduled this week",
+                            "本周没有安排资料",
+                          )
+                        : t(
+                            "No materials scheduled for these dates",
+                            "这段时间没有安排资料",
+                          )
+                      : t("Your library is empty", "暂无资料")}
               </strong>
-              {filtering ? (
-                <button onClick={onReset}>Clear filters</button>
-              ) : week ? (
-                <button
-                  onClick={() => onQuery({ view: "all", sort: "course" })}
-                >
-                  Browse all materials
+              {facetCount > 0 && query.search ? (
+                <button onClick={onReset}>
+                  {t("Clear search and filters", "清除搜索和筛选")}
                 </button>
-              ) : (
+              ) : !filtering && !week && !work ? (
                 <p>
-                  {work
-                    ? "Check submissions for this course."
-                    : "Upload a file or import a course from Canvas in Settings."}
+                  {t(
+                    "Import from Canvas in Settings.",
+                    "可在设置中从 Canvas 导入。",
+                  )}
                 </p>
-              )}
+              ) : null}
             </div>
           )}
 
@@ -552,9 +575,9 @@ export function SourceInventory({
                   <span className="source-name">
                     <strong>{item.title}</strong>
                     <small>
-                      {item.pending_review && (
+                      {item.pending_review && !action && (
                         <span className="pending-category">
-                          Tag suggested ·{" "}
+                          {t("Tag suggested ·", "建议标签 ·")}{" "}
                         </span>
                       )}
                       {showPurpose &&
@@ -562,28 +585,44 @@ export function SourceInventory({
                         item.purpose + " \u00b7 "}
                       {action ? (
                         <>
-                          <b className="week-action">{action.label}</b>
+                          <b className="week-action">{label(action.label)}</b>
                           {" · "}
-                          {weeklyTiming(item)}
+                          {weeklyTiming(item, t("en-US", "zh-CN"), label)}
+                          {item.pending_review && (
+                            <span className="pending-category">
+                              {t(" · Tag suggested", " · 建议标签")}
+                            </span>
+                          )}
                         </>
                       ) : item.submission_state ? (
                         activitySummary(
                           item,
                           active?.key,
                           showPurpose ? item.purpose : null,
+                          label,
+                          t("en-US", "zh-CN"),
                         )
                       ) : (
-                        [origins[item.origin], meta].join(" \u00b7 ")
+                        [
+                          label(origins[item.origin]),
+                          item.modules.length && query.view !== "module"
+                            ? meta
+                            : label(meta),
+                        ].join(" \u00b7 ")
                       )}
                       {item.file_count > 0 &&
                         " \u00b7 " +
                           item.file_count +
-                          (item.file_count === 1 ? " file" : " files")}
-                      {item.related_locked && " \u00b7 Restricted link"}
+                          t(
+                            item.file_count === 1 ? " file" : " files",
+                            " 个文件",
+                          )}
+                      {item.related_locked &&
+                        t("· Restricted link", "· 链接受限")}
                       {item.locked &&
                       !item.related_locked &&
                       item.status !== "needs_access"
-                        ? " · Locked"
+                        ? t("· Locked", "· 已锁定")
                         : ""}
                     </small>
                   </span>
@@ -601,8 +640,8 @@ export function SourceInventory({
                           <LockKeyhole size={11} />
                         )}
                         {item.status === "discovered" && item.html_url
-                          ? "Canvas only"
-                          : statuses[item.status]}
+                          ? t("Canvas only", "仅 Canvas")
+                          : label(statuses[item.status])}
                       </span>
                     )
                   )}

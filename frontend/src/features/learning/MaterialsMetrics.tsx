@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import type { LibraryPage, CanvasSummary } from "../../shared/api";
 
 export function MaterialsMetrics({
@@ -9,25 +10,32 @@ export function MaterialsMetrics({
   page: LibraryPage | null;
   summary: CanvasSummary | null;
 }) {
+  const { t } = useLanguage();
+
   const last = summary?.last_sync;
-  if (!page) return <span>Loading materials…</span>;
+  if (!page) return <span>{t("Loading materials…", "加载资料中…")}</span>;
   const total = work ? page.work_count : page.total;
   const count = (
     <span className="library-count" aria-live="polite" aria-atomic="true">
-      {page.matched === total ? total : `${page.matched} of ${total}`}{" "}
-      {work
-        ? total === 1
-          ? "activity"
-          : "activities"
-        : total === 1
-          ? "item"
-          : "items"}
+      {page.matched === total
+        ? total
+        : `${page.matched} ${t("of", "/")} ${total}`}{" "}
+      {t(
+        work
+          ? total === 1
+            ? "activity"
+            : "activities"
+          : total === 1
+            ? "item"
+            : "items",
+        "项",
+      )}
     </span>
   );
   if (!summary?.linked) return <div className="library-sync">{count}</div>;
   const checked = page.work_checked_at
-    ? "Checked " +
-      new Date(page.work_checked_at).toLocaleString("en-US", {
+    ? t("Checked ", "已检查 ") +
+      new Date(page.work_checked_at).toLocaleString(t("en-US", "zh-CN"), {
         month: "short",
         day: "numeric",
         hour: "numeric",
@@ -36,7 +44,7 @@ export function MaterialsMetrics({
       })
     : null;
   const syncedAt = last && new Date(last.created_at);
-  const date = syncedAt?.toLocaleDateString("en-US", {
+  const date = syncedAt?.toLocaleDateString(t("en-US", "zh-CN"), {
     month: "short",
     day: "numeric",
     year:
@@ -48,11 +56,15 @@ export function MaterialsMetrics({
     <div className="library-sync">
       {count}
       {work ? (
-        <span>· {checked ?? "Submissions not checked"}</span>
+        <span>
+          · {checked ?? t("Submissions not checked", "未检查提交情况")}
+        </span>
       ) : !last ? (
-        <span>· Canvas not synced</span>
+        <span>{t("· Canvas not synced", "· 未同步 Canvas")}</span>
       ) : (
-        <span>· Last sync {date}</span>
+        <span>
+          {t("· Last sync", "· 上次同步")} {date}
+        </span>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useState } from "react";
 import {
   Download,
@@ -18,6 +19,8 @@ import { safeExternalUrl } from "./externalUrl";
 import "./references.css";
 
 function Item({ item, course }: { item: ReferenceItem; course: number }) {
+  const { t } = useLanguage();
+
   const html = item.kind === "canvas_html",
     lecture = item.kind === "lecture_transcript";
   const Icon = html ? MessageSquareText : lecture ? Headphones : FileText;
@@ -49,7 +52,7 @@ function Item({ item, course }: { item: ReferenceItem; course: number }) {
               target="_blank"
               rel="noreferrer"
             >
-              Open source <ExternalLink size={13} />
+              {t("Open source", "打开来源")} <ExternalLink size={13} />
             </a>
           ) : (
             <OpenLocalOriginal
@@ -64,7 +67,9 @@ function Item({ item, course }: { item: ReferenceItem; course: number }) {
         </p>
         {pages.length > 0 && (
           <p className="ref-pages">
-            {pages.length === 1 ? "Suggested page" : "Suggested pages"}{" "}
+            {pages.length === 1
+              ? t("Suggested page", "建议阅读页")
+              : t("Suggested pages", "建议阅读页")}{" "}
             {pages.join(", ")}
           </p>
         )}
@@ -82,6 +87,8 @@ export function References({
   material: number;
   title: string;
 }) {
+  const { t } = useLanguage();
+
   const [pack, setPack] = useState<ReferencePack | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [restricted, setRestricted] = useState(false);
@@ -135,9 +142,12 @@ export function References({
   }
   const total = pack ? pack.items.length + pack.links.length : 0;
   return (
-    <section className="reference-pane" aria-label="Assignment references">
+    <section
+      className="reference-pane"
+      aria-label={t("Assignment references", "作业参考资料")}
+    >
       <div className="ref-row ref-top">
-        <h3>References</h3>
+        <h3>{t("References", "参考资料")}</h3>
         {(mode === "ready" || mode === "consent") && (
           <div className="ref-buttons">
             {enabled && mode === "ready" && (
@@ -148,67 +158,83 @@ export function References({
                   setMode("consent");
                 }}
               >
-                Refresh
+                {t("Refresh", "刷新")}
               </button>
             )}
             <button
               className={pack ? "link-button primary" : "link-button"}
               disabled={downloading}
               onClick={download}
-              title="Assignment instructions, available rubric and local files"
+              title={t(
+                "Assignment instructions, available rubric and local files",
+                "作业要求、已有评分标准和本地文件",
+              )}
             >
               <Download size={14} />
               {downloading
-                ? "Preparing…"
+                ? t("Preparing…", "准备中…")
                 : pack
-                  ? "Download ZIP"
-                  : "Assignment ZIP"}
+                  ? t("Download ZIP", "下载 ZIP")
+                  : t("Assignment ZIP", "作业资料包")}
             </button>
           </div>
         )}
       </div>
       <div className="ref-list" tabIndex={0}>
         {error && <p role="alert">{error}</p>}
-        {mode === "loading" && <p role="status">Checking saved references…</p>}
+        {mode === "loading" && (
+          <p role="status">
+            {t("Checking saved references…", "检查已保存的参考资料…")}
+          </p>
+        )}
         {mode === "running" && (
-          <p role="status">Finding course references with Codex…</p>
+          <p role="status">
+            {t(
+              "Finding course references with Codex…",
+              "Codex 正在查找课程参考资料…",
+            )}
+          </p>
         )}
         {mode === "consent" && restricted && (
           <p>
-            AI use is restricted for this assignment. The ZIP includes the
-            instructions, available grading criteria and linked local files.
+            {t(
+              "AI use is restricted for this assignment.",
+              "此作业限制使用 AI。",
+            )}
           </p>
         )}
         {mode === "consent" && !enabled && !restricted && (
           <p>
-            To search with Codex, set CODEX_REFERENCES_ENABLED=true in the local
-            .env file and restart the backend.
+            {t(
+              "To search with Codex, set CODEX_REFERENCES_ENABLED=true in the local .env file and restart the backend.",
+              "在本机 .env 设置 CODEX_REFERENCES_ENABLED=true 并重启后端即可使用 Codex。",
+            )}
           </p>
         )}
         {mode === "consent" && enabled && (
           <div className="ref-confirm">
             <p>
-              The assignment ZIP includes instructions, available grading
-              criteria and linked local files. Search to add related course
-              materials.
+              {t(
+                "If your course allows it, send instructions, material titles and excerpts to OpenAI once using your ChatGPT account.",
+                "仅在课程允许时，通过你的 ChatGPT 账号向 OpenAI 发送一次作业要求、资料标题和节选。",
+              )}
             </p>
-            <p>
-              One Codex search uses your ChatGPT account and sends the
-              assignment instructions, course material titles and short excerpts
-              to OpenAI. Continue only if your course allows it.
-            </p>
-            {policy && <p>From the instructions · {policy}</p>}
+            {policy && (
+              <p>
+                {t("From the instructions ·", "作业要求提及 ·")} {policy}
+              </p>
+            )}
             <div className="ref-buttons">
               <button className="link-button primary" onClick={find}>
                 <Sparkles size={15} />
-                Find with Codex
+                {t("Find with Codex", "用 Codex 查找")}
               </button>
               {pack && (
                 <button
                   className="link-button"
                   onClick={() => setMode("ready")}
                 >
-                  Cancel
+                  {t("Cancel", "取消")}
                 </button>
               )}
             </div>
@@ -218,15 +244,24 @@ export function References({
           <>
             {pack.outdated && (
               <p role="status">
-                Some sources changed.
-                {enabled && " Refresh to check for replacements."}
+                {t("Some sources changed.", "部分资料已更新。")}
+                {enabled &&
+                  t(
+                    "Refresh to check for replacements.",
+                    "请刷新以核对替代资料。",
+                  )}
               </p>
             )}
-            {pack.limited && <p>Searched the 150 highest-ranked candidates.</p>}
-            {!total && !pack.unmatched_titles.length && (
+            {pack.limited && (
               <p>
-                No additional sources found. The assignment ZIP is available.
+                {t(
+                  "Searched the 150 highest-ranked candidates.",
+                  "已检索排名前 150 的资料。",
+                )}
               </p>
+            )}
+            {!total && !pack.unmatched_titles.length && (
+              <p>{t("No additional sources found.", "未找到其他资料。")}</p>
             )}
             {pack.items.map((item) => (
               <Item key={item.material_id} item={item} course={course} />
@@ -247,7 +282,7 @@ export function References({
                       {new URL(href).hostname} <ExternalLink size={13} />
                     </strong>
                     <p>
-                      Linked in instructions ·{" "}
+                      {t("Linked in instructions ·", "要求中关联 ·")}{" "}
                       {new URL(href).pathname
                         .split("/")
                         .filter(Boolean)
@@ -265,8 +300,11 @@ export function References({
                   <strong>{name}</strong>
                   <p>
                     {/\bcase study\b/i.test(title) && title.endsWith(name)
-                      ? "Assigned case study"
-                      : "Reference from the assignment instructions"}
+                      ? t("Assigned case study", "指定案例")
+                      : t(
+                          "Reference from the assignment instructions",
+                          "作业要求提及的参考资料",
+                        )}
                   </p>
                 </div>
               </div>

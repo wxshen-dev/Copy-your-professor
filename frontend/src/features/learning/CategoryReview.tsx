@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useState } from "react";
 import { ArrowRight, Undo2 } from "lucide-react";
 import {
@@ -28,6 +29,8 @@ export function AnalyzeCategories({
   run: (data: RunCategories) => void;
   busy: boolean;
 }) {
+  const { t } = useLanguage();
+
   const [provider, setProvider] = useState(catalog.providers[0]);
   const [all, setAll] = useState(false);
   const [model, setModel] = useState("");
@@ -50,25 +53,31 @@ export function AnalyzeCategories({
       <p>
         {catalog.eligible
           ? `${catalog.eligible} new or changed items. `
-          : "No new or changed items. "}
-        You choose which suggestions to apply. Locked items and classroom
-        transcripts are excluded.
+          : t("No new or changed items.", "没有新增或变更的资料。")}
+        {t(
+          "Locked items and transcripts excluded.",
+          "已排除锁定项和课堂转写。",
+        )}
       </p>
       {!catalog.providers.length ? (
         <p className="organize-note">
-          AI suggestions are off. To use them, enable cloud inference in local
-          settings and install a supported CLI. You can still organize materials
-          manually.
+          {t(
+            "AI suggestions require cloud inference and a supported CLI.",
+            "AI 分类需要启用云端推理并安装支持的 CLI。",
+          )}
         </p>
       ) : !catalog.unlocked ? (
         <p className="organize-note">
-          There are no unlocked materials to sort.
+          {t(
+            "There are no unlocked materials to sort.",
+            "没有可分类的未锁定资料。",
+          )}
         </p>
       ) : (
         <fieldset disabled={busy}>
           <div className="organize-grid">
             <label>
-              Review scope
+              {t("Review scope", "复核范围")}
               <select
                 value={all ? "all" : "changes"}
                 onChange={(e) => {
@@ -77,15 +86,17 @@ export function AnalyzeCategories({
                 }}
               >
                 <option value="changes">
-                  New or changed ({catalog.eligible})
+                  {t("New or changed (", "新增或变更（")}
+                  {catalog.eligible})
                 </option>
                 <option value="all">
-                  Revisit all unlocked ({catalog.unlocked})
+                  {t("Revisit all unlocked (", "全部未锁定项（")}
+                  {catalog.unlocked})
                 </option>
               </select>
             </label>
             <label>
-              Provider
+              {t("Provider", "服务商")}
               <select
                 value={provider}
                 onChange={(e) => {
@@ -102,7 +113,7 @@ export function AnalyzeCategories({
             </label>
           </div>
           <label>
-            Model ID (optional)
+            {t("Model ID (optional)", "模型编号（可选）")}
             <input
               value={model}
               onChange={(e) => {
@@ -110,7 +121,7 @@ export function AnalyzeCategories({
                 setConsent(false);
               }}
               maxLength={100}
-              placeholder="Use CLI default"
+              placeholder={t("Use CLI default", "使用 CLI 默认值")}
             />
           </label>
           <label className="organize-check">
@@ -119,21 +130,27 @@ export function AnalyzeCategories({
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
             />
-            I authorize {providers[provider]} to send this course’s outline,
-            titles, category examples and short source excerpts to the provider
-            for this run. Usage may cost money.
+            {t("I authorize", "本次授权")} {providers[provider]}{" "}
+            {t(
+              "to send this course’s outline, titles, category examples and short source excerpts to the provider for this run. Usage may cost money.",
+              "向服务商发送本课大纲、标题、分类示例及简短节选，可能产生费用。",
+            )}
           </label>
           <div className="organize-actions">
             <button
               className="primary"
               disabled={!consent || !count || count > 500}
             >
-              Generate suggestions ({count})
+              {t("Generate suggestions (", "生成建议（")}
+              {count})
             </button>
           </div>
           {count > 500 && (
             <p role="alert">
-              A review can include up to 500 materials. Choose a smaller scope.
+              {t(
+                "A review can include up to 500 materials. Choose a smaller scope.",
+                "最多支持 500 份资料，请缩小范围。",
+              )}
             </p>
           )}
         </fieldset>
@@ -157,6 +174,8 @@ export function CategoryReview({
   busy: boolean;
   decide: (ids: number[], action: Decision) => void;
 }) {
+  const { t } = useLanguage();
+
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState<Page | null>(null);
   const [error, setError] = useState("");
@@ -179,11 +198,13 @@ export function CategoryReview({
     return () => ctl.abort();
   }, [courseId, pending, offset, revision]);
   if (error) return <p role="alert">{error}</p>;
-  if (!page) return <p role="status">Loading review…</p>;
+  if (!page) return <p role="status">{t("Loading review…", "加载建议中…")}</p>;
   if (!page.total)
     return (
       <p>
-        {pending ? "No suggestions to review." : "No category changes yet."}
+        {pending
+          ? t("No suggestions to review.", "暂无建议。")
+          : t("No category changes yet.", "暂无分类变更。")}
       </p>
     );
   const choices = page.items
@@ -201,14 +222,14 @@ export function CategoryReview({
               checked={all}
               onChange={() => setSelected(all ? [] : choices)}
             />
-            Select page
+            {t("Select page", "选择当前页")}
           </label>
           {pending && (
             <button
               disabled={!selected.length || busy}
               onClick={() => decide(selected, "dismiss")}
             >
-              Dismiss
+              {t("Dismiss", "关闭")}
             </button>
           )}
           <button
@@ -217,7 +238,8 @@ export function CategoryReview({
             onClick={() => decide(selected, pending ? "accept" : "undo")}
           >
             {!pending && <Undo2 size={14} />}
-            {pending ? "Apply" : "Undo"} ({selected.length})
+            {pending ? t("Apply", "应用") : t("Undo", "撤销")} (
+            {selected.length})
           </button>
         </div>
       )}
@@ -251,7 +273,7 @@ export function CategoryReview({
                   <b>
                     {[row.after_family && families[row.after_family], row.after]
                       .filter(Boolean)
-                      .join(" / ") || "Automatic"}
+                      .join(" / ") || t("Automatic", "自动")}
                   </b>
                 </span>
               </span>
@@ -264,7 +286,7 @@ export function CategoryReview({
                 >
                   {outcomes[row.state]} {" / "}
                   {row.provider === "user"
-                    ? "Manual"
+                    ? t("Manual", "手动")
                     : providers[row.provider as keyof typeof providers]}{" "}
                   {" / "}
                   {new Date(row.created_at).toLocaleDateString()}
@@ -281,7 +303,7 @@ export function CategoryReview({
             disabled={!offset}
             onClick={() => setOffset(offset - pageSize)}
           >
-            Previous
+            {t("Previous", "上一页")}
           </button>
           <span>
             {offset + 1}–{offset + page.items.length} of {page.total}
@@ -290,7 +312,7 @@ export function CategoryReview({
             disabled={offset + pageSize >= page.total}
             onClick={() => setOffset(offset + pageSize)}
           >
-            Next
+            {t("Next", "下一页")}
           </button>
         </div>
       )}

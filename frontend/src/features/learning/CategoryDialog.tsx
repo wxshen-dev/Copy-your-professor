@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Folder, Plus, X, Pencil, LockKeyhole } from "lucide-react";
 import {
@@ -34,6 +35,8 @@ export function CategoryDialog({
   onUpdate,
   onClose,
 }: Props) {
+  const { t } = useLanguage();
+
   // Freeze the selected item while creating the first category changes the directory.
   const [source] = useState(currentSource);
   const modal = useRef<HTMLDialogElement>(null);
@@ -97,7 +100,7 @@ export function CategoryDialog({
       setEditing(null);
       setRevision((n) => n + 1);
       onUpdate();
-      setNotice("Category saved.");
+      setNotice(t("Category saved.", "分类已保存。"));
     });
   }
   const title = editing
@@ -117,7 +120,11 @@ export function CategoryDialog({
     >
       <header>
         <h2>{title}</h2>
-        <button disabled={!!busy} aria-label="Close" onClick={close}>
+        <button
+          disabled={!!busy}
+          aria-label={t("Close", "关闭")}
+          onClick={close}
+        >
           <X size={17} />
         </button>
       </header>
@@ -131,7 +138,9 @@ export function CategoryDialog({
           {busy || notice}
         </p>
       )}
-      {!catalog && !error && <p role="status">Loading categories…</p>}
+      {!catalog && !error && (
+        <p role="status">{t("Loading categories…", "加载分类中…")}</p>
+      )}
       {catalog && (
         <div className="organize-scroll motion-fade" key={screen}>
           {editing ? (
@@ -142,7 +151,7 @@ export function CategoryDialog({
               }}
             >
               <label>
-                Subcategory name
+                {t("Subcategory name", "子类名称")}
                 <input
                   name="name"
                   autoFocus
@@ -152,12 +161,14 @@ export function CategoryDialog({
                 />
               </label>
               <label>
-                Parent group
+                {t("Parent group", "上级分组")}
                 <select
                   name="family"
                   defaultValue={editing === "new" ? "" : (editing.family ?? "")}
                 >
-                  <option value="">Keep each item in its own group</option>
+                  <option value="">
+                    {t("Keep each item in its own group", "保留原有分组")}
+                  </option>
                   {Object.entries(catalog.families).map(([key, label]) => (
                     <option value={key} key={key}>
                       {label}
@@ -166,7 +177,7 @@ export function CategoryDialog({
                 </select>
               </label>
               <label>
-                What belongs in this subcategory?
+                {t("What belongs in this subcategory?", "哪些资料属于此类？")}
                 <textarea
                   name="definition"
                   required
@@ -177,15 +188,18 @@ export function CategoryDialog({
               </label>
               {editing !== "new" && (
                 <p className="edit-scope">
-                  Changes apply to every item in this subcategory.
+                  {t(
+                    "Changes apply to every item in this subcategory.",
+                    "修改会应用到该子类的全部资料。",
+                  )}
                 </p>
               )}
               <div className="organize-actions">
                 <button type="button" onClick={() => setEditing(null)}>
-                  Cancel
+                  {t("Cancel", "取消")}
                 </button>
                 <button className="primary" disabled={!!busy}>
-                  Save category
+                  {t("Save category", "保存分类")}
                 </button>
               </div>
             </form>
@@ -210,15 +224,18 @@ export function CategoryDialog({
             >
               <h3>{source.title}</h3>
               <label>
-                Category for this item
+                {t("Category for this item", "当前资料分类")}
                 <select
                   value={choice}
                   onChange={(e) => setChoice(e.target.value)}
                 >
                   <option value="">
-                    Use the original activity or file type
+                    {t(
+                      "Use the original activity or file type",
+                      "使用原活动或文件类型",
+                    )}
                   </option>
-                  <optgroup label="Main groups">
+                  <optgroup label={t("Main groups", "主要分组")}>
                     {Object.entries(catalog.families).map(([key, label]) => (
                       <option value={key} key={key}>
                         {label}
@@ -226,7 +243,7 @@ export function CategoryDialog({
                     ))}
                   </optgroup>
                   {!!catalog.categories.length && (
-                    <optgroup label="Course subcategories">
+                    <optgroup label={t("Course subcategories", "课程子类")}>
                       {catalog.categories.map((c) => (
                         <option value={c.id} key={c.id}>
                           {c.family && catalog.families[c.family] + " / "}
@@ -244,29 +261,31 @@ export function CategoryDialog({
                   onChange={(e) => setLocked(e.target.checked)}
                 />
                 <LockKeyhole size={14} />
-                Keep my choice when AI suggests changes
+                {t(
+                  "Keep my choice when AI suggests changes",
+                  "保留我的选择，不受 AI 建议影响",
+                )}
               </label>
               <div className="organize-actions">
                 <button type="button" onClick={() => setEditing("new")}>
                   <Plus size={14} />
-                  New subcategory
+                  {t("New subcategory", "新增子类")}
                 </button>
                 <button className="primary" disabled={!!busy}>
-                  Save choice
+                  {t("Save choice", "保存选择")}
                 </button>
               </div>
             </form>
           ) : screen === "categories" ? (
             <>
               <div className="category-intro">
-                <p>To move one item, select its category beside the preview.</p>
                 <button className="primary" onClick={() => setEditing("new")}>
                   <Plus size={14} />
-                  New subcategory
+                  {t("New subcategory", "新增子类")}
                 </button>
               </div>
               {!catalog.categories.length && (
-                <p>No custom subcategories yet.</p>
+                <p>{t("No custom subcategories yet.", "暂无自定义子类。")}</p>
               )}
               {catalog.categories.map((c) => (
                 <button
@@ -281,7 +300,7 @@ export function CategoryDialog({
                     <small>
                       {c.family
                         ? catalog.families[c.family]
-                        : "Multiple groups"}
+                        : t("Multiple groups", "多个分组")}
                     </small>
                   </span>
                   <Pencil size={14} />

@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import { useEffect, useState } from "react";
 import { Download, ExternalLink, FileText, X } from "lucide-react";
 import { api, type LibrarySource } from "../../shared/api";
@@ -13,6 +14,8 @@ export function OpenLocalOriginal({
   page,
   extension = "pdf",
 }: FileRef & { page?: number; extension?: string }) {
+  const { t } = useLanguage();
+
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState(false);
   const href = referenceApi.original(courseId, materialId, page);
@@ -33,7 +36,7 @@ export function OpenLocalOriginal({
           }
         }}
       >
-        {opening ? "Opening…" : "Open PPT"}{" "}
+        {opening ? t("Opening…", "打开中…") : t("Open PPT", "打开 PPT")}{" "}
         <ExternalLink size={14} aria-hidden />
       </button>
     );
@@ -41,9 +44,14 @@ export function OpenLocalOriginal({
   if (extension !== "pdf")
     return (
       <>
-        {failed && <small role="alert">Could not open the presentation.</small>}
+        {failed && (
+          <small role="alert">
+            {t("Could not open the presentation.", "无法打开演示文稿。")}
+          </small>
+        )}
         <a className="link-button primary" download href={href}>
-          <Download size={14} aria-hidden /> Download {extension.toUpperCase()}
+          <Download size={14} aria-hidden /> {t("Download", "下载")}{" "}
+          {extension.toUpperCase()}
         </a>
       </>
     );
@@ -54,7 +62,7 @@ export function OpenLocalOriginal({
       target="_blank"
       rel="noreferrer"
     >
-      Open PDF
+      {t("Open PDF", "打开 PDF")}
       <ExternalLink size={14} aria-hidden />
     </a>
   );
@@ -73,6 +81,8 @@ export function LocalOriginal({
   anchor: number | null;
   onClose?: () => void;
 }) {
+  const { t } = useLanguage();
+
   const [page, setPage] = useState<number | null>();
   const Icon = categoryIcons[source.category] ?? FileText;
   const url = safeExternalUrl(source.html_url);
@@ -108,7 +118,7 @@ export function LocalOriginal({
   return (
     <section className="file-summary local-pdf">
       {onClose && (
-        <button aria-label="Close details" onClick={onClose}>
+        <button aria-label={t("Close details", "关闭详情")} onClick={onClose}>
           <X size={18} />
         </button>
       )}
@@ -121,7 +131,7 @@ export function LocalOriginal({
             href={url}
             target="_blank"
             rel="noreferrer"
-            aria-label="Open in Canvas"
+            aria-label={t("Open in Canvas", "在 Canvas 打开")}
           >
             Canvas <ExternalLink size={12} aria-hidden />
           </a>
@@ -133,13 +143,20 @@ export function LocalOriginal({
         {size && " · " + size}
       </p>
       {source.status === "failed" && (
-        <p role="alert">The PDF was saved, but its text could not be read.</p>
+        <p role="alert">
+          {t(
+            "The PDF was saved, but its text could not be read.",
+            "PDF 已保存，无法读取文本。",
+          )}
+        </p>
       )}
       {page === null && (
-        <p role="alert">The cited page could not be located.</p>
+        <p role="alert">
+          {t("The cited page could not be located.", "无法定位引用页。")}
+        </p>
       )}
       {anchor && page === undefined ? (
-        <p role="status">Locating cited page…</p>
+        <p role="status">{t("Locating cited page…", "正在定位引用页…")}</p>
       ) : (
         <OpenLocalOriginal
           courseId={courseId}

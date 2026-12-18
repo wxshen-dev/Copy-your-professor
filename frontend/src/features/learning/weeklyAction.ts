@@ -63,12 +63,19 @@ export function weeklyAction(item: LibrarySource) {
   return item.due_at ? actions.review : actions.resource;
 }
 
-export function weeklyTiming(item: LibrarySource) {
-  if (!item.due_at) return item.modules.length ? "Same module" : "Linked file";
-  const due = new Date(item.due_at).toLocaleString("en-US", {
+export function weeklyTiming(
+  item: LibrarySource,
+  locale = "en-US",
+  local: (key: string) => string = (key) => key,
+) {
+  if (!item.due_at)
+    return local(item.modules.length ? "Same module" : "Linked file");
+  const due = new Date(item.due_at).toLocaleString(locale, {
     weekday: "short",
+    month: "short",
+    day: "numeric",
     hour: "numeric",
     minute: "2-digit",
   });
-  return "Due " + due;
+  return local("Due") + " " + due;
 }

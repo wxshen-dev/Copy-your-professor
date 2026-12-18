@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import { useState } from "react";
 import { Download, FileText } from "lucide-react";
 import { api, type CanvasFile } from "../../shared/api";
@@ -11,6 +12,8 @@ type Props = {
 };
 
 export function CanvasFileCard({ file, courseId, materialId, onSaved }: Props) {
+  const { t } = useLanguage();
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function save() {
@@ -31,7 +34,9 @@ export function CanvasFileCard({ file, courseId, materialId, onSaved }: Props) {
         <strong>{file.name}</strong>
         <small>
           {file.extension.toUpperCase()}{" "}
-          {file.material_id ? " · Saved on this device" : " · Canvas link"}
+          {file.material_id
+            ? t("· Saved on this device", "· 已保存在本机")
+            : t("· Canvas link", "· Canvas 链接")}
         </small>
       </div>
       {file.material_id ? (
@@ -41,11 +46,11 @@ export function CanvasFileCard({ file, courseId, materialId, onSaved }: Props) {
           materialId={file.material_id}
         />
       ) : file.extension !== "pdf" ? (
-        <small>Sync to restore</small>
+        <small>{t("Sync to restore", "同步以恢复")}</small>
       ) : (
         <button className="link-button" disabled={busy} onClick={save}>
           <Download size={14} />
-          {busy ? "Saving…" : "Save PDF"}
+          {busy ? t("Saving…", "保存中…") : t("Save PDF", "保存 PDF")}
         </button>
       )}
       {error && !file.material_id && <p role="alert">{error}</p>}

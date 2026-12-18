@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import { useRef } from "react";
 import { ChevronDown, FolderPen, History, Tags } from "lucide-react";
 import type { LibraryPage } from "../../shared/api";
@@ -11,15 +12,17 @@ type Props = {
 };
 
 export function PurposeDetails({ group, detail, showAll, choose }: Props) {
+  const { t } = useLanguage();
+
   return (
     <section
       id={"purpose-" + group.key}
       className="purpose-details motion-rise"
-      aria-label="Subcategories"
+      aria-label={t("Subcategories", "子类")}
     >
       {showAll && (
         <button type="button" data-detail={0} onClick={() => choose(0)}>
-          All {group.title.toLowerCase()}
+          {t("All", "全部")} {group.title.toLowerCase()}
         </button>
       )}
       <div className="purpose-options">
@@ -51,6 +54,8 @@ export function CategoryMenu({
 }: {
   open: (action: CategoryAction) => void;
 }) {
+  const { t } = useLanguage();
+
   const menu = useRef<HTMLDetailsElement>(null);
   function close() {
     const node = menu.current!;
@@ -74,20 +79,20 @@ export function CategoryMenu({
       }}
     >
       <summary>
-        Manage <ChevronDown size={14} aria-hidden />
+        {t("Manage", "管理")} <ChevronDown size={14} aria-hidden />
       </summary>
       <div className="motion-rise">
         <button onClick={() => choose("categories")}>
           <FolderPen size={15} />
-          Edit subcategories
+          {t("Edit subcategories", "编辑子类")}
         </button>
         <button onClick={() => choose("suggest")}>
           <Tags size={15} />
-          Get AI suggestions
+          {t("Get AI suggestions", "获取 AI 建议")}
         </button>
         <button onClick={() => choose("history")}>
           <History size={15} />
-          History &amp; undo
+          {t("History &amp; undo", "历史和撤销")}
         </button>
       </div>
     </details>

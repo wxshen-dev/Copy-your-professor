@@ -1,3 +1,5 @@
+import { useMaterialLabel } from "./materialLanguage";
+import { useLanguage } from "../../shared/ui/Language";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ExternalLink,
@@ -39,6 +41,8 @@ type Props = {
 };
 
 function PreviewText({ text, ends }: { text: string; ends: number[] }) {
+  const { t } = useLanguage();
+
   if (!ends.length) return <span>{text}</span>;
   const chars = Array.from(text);
   return (
@@ -46,7 +50,9 @@ function PreviewText({ text, ends }: { text: string; ends: number[] }) {
       {ends.map((end, i) => (
         <Fragment key={end}>
           {chars.slice(ends[i - 1] ?? 0, end).join("")}
-          <small className="canvas-link-missing">Unavailable in Canvas</small>
+          <small className="canvas-link-missing">
+            {t("Unavailable in Canvas", "Canvas 中不可用")}
+          </small>
         </Fragment>
       ))}
       {chars.slice(ends[ends.length - 1]).join("")}
@@ -64,6 +70,8 @@ export function MaterialInspector({
   onSaved,
   onCategory,
 }: Props) {
+  const { t } = useLanguage();
+
   const [page, setPage] = useState<PassagePage | null>(null);
   const passages = page?.items ?? [];
   const total = page?.total ?? 0;
@@ -85,14 +93,16 @@ export function MaterialInspector({
       rel="noreferrer"
       title={
         source.related_locked
-          ? "Canvas has restricted access to this item"
-          : "Open related item in Canvas"
+          ? t("Canvas has restricted access to this item", "Canvas 已限制访问")
+          : t("Open related item in Canvas", "在 Canvas 打开相关内容")
       }
     >
       {source.related_locked && (
-        <LockKeyhole size={13} aria-label="Restricted" />
+        <LockKeyhole size={13} aria-label={t("Restricted", "访问受限")} />
       )}
-      {source.activity_kind === "quiz" ? "Quiz" : "Discussion"}
+      {source.activity_kind === "quiz"
+        ? t("Quiz", "测验")
+        : t("Discussion", "讨论")}
       {!source.related_locked && <ExternalLink size={13} aria-hidden />}
     </a>
   );
@@ -100,6 +110,7 @@ export function MaterialInspector({
   const localOriginal =
     !!material &&
     (source.source_kind === "pdf" || source.source_kind === "attachment");
+  const local = useMaterialLabel();
   const readable = !localOriginal && !!material && source.status === "ready";
   const canFind =
     readable &&
@@ -156,7 +167,7 @@ export function MaterialInspector({
   const context = [
     ...new Set([
       ...(!source.submission_state
-        ? [origins[source.origin], formatOf(source)]
+        ? [local(origins[source.origin]), local(formatOf(source))]
         : []),
       ...modules,
     ]),
@@ -175,10 +186,10 @@ export function MaterialInspector({
       />
     ) : (
       <small className="canvas-image-missing" key={index}>
-        {image.alt || "Image"} ·{" "}
+        {image.alt || t("Image", "图片")} ·{" "}
         {image.unavailable_in_canvas
-          ? "Unavailable in Canvas"
-          : "No local copy"}
+          ? t("Unavailable in Canvas", "Canvas 中不可用")
+          : t("No local copy", "没有本地副本")}
       </small>
     );
   }
@@ -216,17 +227,23 @@ export function MaterialInspector({
     <button
       className="purpose-button"
       type="button"
-      aria-label="Set category"
+      aria-label={t("Set category", "设置分类")}
       aria-haspopup="dialog"
       onClick={onCategory}
       title={
-        (source.purpose ?? source.family_label ?? "Category") +
-        (source.purpose_locked ? " (locked)" : "") +
-        " · Change category"
+        (source.purpose ??
+          (source.family_label ? local(source.family_label) : null) ??
+          t("Category", "分类")) +
+        (source.purpose_locked ? t(" (locked)", "（已锁定）") : "") +
+        t(" · Change category", " · 修改分类")
       }
     >
       {source.purpose_locked ? <Lock size={15} /> : <Tag size={15} />}
-      <span>{source.purpose ?? source.family_label ?? "Set category"}</span>
+      <span>
+        {source.purpose ??
+          (source.family_label ? local(source.family_label) : null) ??
+          t("Set category", "设置分类")}
+      </span>
     </button>
   ) : null;
   const contents = localOriginal ? (
@@ -241,7 +258,10 @@ export function MaterialInspector({
   ) : !material ? (
     <section className="file-summary">
       {compact && (
-        <button aria-label="Close details" onClick={closeSheet}>
+        <button
+          aria-label={t("Close details", "关闭详情")}
+          onClick={closeSheet}
+        >
           <X size={18} />
         </button>
       )}
@@ -255,19 +275,11 @@ export function MaterialInspector({
       )}
       {source.error ? (
         <p role="alert">{source.error}</p>
-      ) : (
-        <p>
-          {source.locked || source.status === "needs_access"
-            ? "Canvas has restricted access to this item."
-            : url &&
-                source.resource_type === "quizzes" &&
-                source.status === "discovered"
-              ? "Open this quiz in Canvas."
-              : url
-                ? "Open in Canvas to check availability."
-                : "Canvas provided a listing without a file link."}
-        </p>
-      )}
+      ) : source.locked || source.status === "needs_access" ? (
+        <p>{t("Restricted by Canvas", "Canvas 限制访问")}</p>
+      ) : !url ? (
+        <p>{t("No file link in Canvas.", "Canvas 未提供文件链接。")}</p>
+      ) : null}
       <div className="source-actions">
         {categoryControl}
         {relatedLink}
@@ -278,7 +290,8 @@ export function MaterialInspector({
             target="_blank"
             rel="noreferrer"
           >
-            Open in Canvas <ExternalLink size={14} aria-hidden />
+            {t("Open in Canvas", "在 Canvas 打开")}{" "}
+            <ExternalLink size={14} aria-hidden />
           </a>
         )}
       </div>
@@ -290,7 +303,10 @@ export function MaterialInspector({
           <Icon size={19} aria-hidden />
           <h2>{source.title}</h2>
           {compact && (
-            <button aria-label="Close details" onClick={closeSheet}>
+            <button
+              aria-label={t("Close details", "关闭详情")}
+              onClick={closeSheet}
+            >
               <X size={18} />
             </button>
           )}
@@ -305,10 +321,10 @@ export function MaterialInspector({
             {focused && (
               <button
                 className="link-button"
-                aria-label="Return to library"
+                aria-label={t("Return to library", "返回资料库")}
                 onClick={onClose}
               >
-                <ArrowLeft size={14} /> Library
+                <ArrowLeft size={14} /> {t("Library", "资料库")}
               </button>
             )}
             {canFind && (
@@ -318,7 +334,9 @@ export function MaterialInspector({
                 onClick={() => setReferences(!references)}
               >
                 {references ? <ArrowLeft size={14} /> : <Sparkles size={14} />}
-                {references ? "Instructions" : "Find references"}
+                {references
+                  ? t("Instructions", "作业要求")
+                  : t("Find references", "查找参考资料")}
               </button>
             )}
             {!references && categoryControl}
@@ -326,19 +344,19 @@ export function MaterialInspector({
             {source.source_kind !== "canvas_html" && (
               <a
                 className="link-button"
-                aria-label="Open original"
+                aria-label={t("Open original", "打开原件")}
                 href={`/api/courses/${courseId}/materials/${material}/original`}
                 target="_blank"
                 rel="noreferrer"
               >
-                <FileText size={14} /> Original
+                <FileText size={14} /> {t("Original", "原件")}
               </a>
             )}
             {url && (
               <a
                 className="link-button"
                 href={url}
-                aria-label="Open in Canvas"
+                aria-label={t("Open in Canvas", "在 Canvas 打开")}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -350,7 +368,7 @@ export function MaterialInspector({
         <SubmissionDetails source={source} />
         {!readable && (
           <span className={"status-chip " + source.status}>
-            {statuses[source.status]}
+            {local(statuses[source.status])}
           </span>
         )}
         {source.error && (
@@ -359,7 +377,12 @@ export function MaterialInspector({
           </p>
         )}
         {source.locked && !source.related_locked && (
-          <p>Canvas has locked this item in the module.</p>
+          <p>
+            {t(
+              "Canvas has locked this item in the module.",
+              "Canvas 已锁定此项。",
+            )}
+          </p>
         )}
       </section>
       {canFind && references ? (
@@ -374,26 +397,29 @@ export function MaterialInspector({
             {error && (
               <p role="alert">
                 {error}{" "}
-                <button onClick={() => setRevision((n) => n + 1)}>Retry</button>
+                <button onClick={() => setRevision((n) => n + 1)}>
+                  {t("Retry", "重试")}
+                </button>
               </p>
             )}
             {loading ? (
-              <p role="status">Loading preview…</p>
+              <p role="status">{t("Loading preview…", "加载预览中…")}</p>
             ) : (
               <>
                 {!error && !passages.length && !page?.images.length && (
-                  <p>No preview is available.</p>
+                  <p>{t("No preview is available.", "暂无预览。")}</p>
                 )}
                 <div
                   className="passage-list"
                   tabIndex={0}
-                  aria-label="Document preview"
+                  aria-label={t("Document preview", "文件预览")}
                   role="region"
                   key={offset}
                 >
                   {page?.unavailable_links.map((label, i) => (
                     <small className="canvas-image-missing" key={i}>
-                      {label} · Unavailable in Canvas
+                      {label}{" "}
+                      {t("· Unavailable in Canvas", "· Canvas 中不可用")}
                     </small>
                   ))}
                   {page?.images.map(renderImage)}
@@ -434,12 +460,15 @@ export function MaterialInspector({
                   })}
                 </div>
                 {total > 20 && (
-                  <div className="library-pages" aria-label="Reading pages">
+                  <div
+                    className="library-pages"
+                    aria-label={t("Reading pages", "阅读页")}
+                  >
                     <button
                       disabled={!offset}
                       onClick={() => setOffset(offset - 20)}
                     >
-                      Previous
+                      {t("Previous", "上一页")}
                     </button>
                     <span>
                       {offset / 20 + 1} / {Math.ceil(total / 20)}
@@ -448,7 +477,7 @@ export function MaterialInspector({
                       disabled={offset + passages.length >= total}
                       onClick={() => setOffset(offset + 20)}
                     >
-                      Next
+                      {t("Next", "下一页")}
                     </button>
                   </div>
                 )}
@@ -463,7 +492,7 @@ export function MaterialInspector({
     <dialog
       className="material-inspector library-dialog"
       ref={dialog}
-      aria-label="Material details"
+      aria-label={t("Material details", "资料详情")}
       onCancel={(event) => {
         event.preventDefault();
         closeSheet();
@@ -474,7 +503,7 @@ export function MaterialInspector({
   ) : (
     <aside
       className={"material-inspector" + (focused ? " reading-mode" : "")}
-      aria-label="Material details"
+      aria-label={t("Material details", "资料详情")}
       onKeyDown={(e) => {
         if (focused && e.key === "Escape") onClose();
       }}

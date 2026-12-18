@@ -213,7 +213,8 @@ const out = "data/qa/library/category-";
       assert.equal(await detail.count(), 0);
       await search.fill("No matching course label");
       await p.getByText("No matches", { exact: true }).waitFor();
-      await btn("Clear filters").click();
+      assert.equal(await btn("Clear filters").count(), 0);
+      await btn("Clear search").click();
       await expand();
       assert.equal(
         await btn("By purpose").getAttribute("aria-pressed"),

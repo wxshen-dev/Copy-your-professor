@@ -1,3 +1,5 @@
+import { useMaterialLabel } from "./materialLanguage";
+import { useLanguage } from "../../shared/ui/Language";
 import { useId } from "react";
 import { Info, X } from "lucide-react";
 import type { LibrarySource } from "../../shared/api";
@@ -72,8 +74,8 @@ function stateLabel(item: LibrarySource) {
   return labels[state];
 }
 
-function date(value: string, full = false, compact = false) {
-  return new Date(value).toLocaleString("en-US", {
+function date(value: string, full = false, compact = false, locale = "en-US") {
+  return new Date(value).toLocaleString(locale, {
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -97,9 +99,13 @@ export function activitySummary(
   item: LibrarySource,
   group?: string,
   purpose?: string | null,
+  local: (name: string) => string = (name) => name,
+  locale = "en-US",
 ) {
   const plain = item.submission_state === "no_online";
-  const when = item.due_at ? dateLabel(item) + " " + date(item.due_at) : "";
+  const when = item.due_at
+    ? local(dateLabel(item)) + " " + date(item.due_at, false, false, locale)
+    : "";
   if (purpose) return [when, purpose].filter(Boolean).join(" · ");
   if (
     when &&
@@ -119,7 +125,9 @@ export function activitySummary(
       (item.submission_state === "graded_only" && group === "Grade recorded"))
   )
     return when;
-  const parts = plain ? [action, when] : [when, methodLabel(item) || action];
+  const parts = plain
+    ? [local(action), when]
+    : [when, local(methodLabel(item) || action)];
   return parts.filter(Boolean).join(" \u00b7 ");
 }
 
@@ -130,37 +138,44 @@ export function SubmissionBadge({
   source: LibrarySource;
   group?: string;
 }) {
+  const local = useMaterialLabel();
   const label = stateLabel(source);
   return label && label !== group ? (
     <span className={"submission-badge " + source.submission_state}>
-      {label}
+      {local(label)}
     </span>
   ) : null;
 }
 
 function Stamp({ label, value }: { label: string; value: string }) {
-  const full = label + " " + date(value, true);
+  const { t } = useLanguage();
+
+  const locale = t("en-US", "zh-CN");
+  const full = label + " " + date(value, true, false, locale);
   return (
     <time dateTime={value} title={full} aria-label={full}>
       <span className="stamp-full">
-        {label} {date(value)}
+        {label} {date(value, false, false, locale)}
       </span>
       <span className="stamp-short">
-        {label === "Submitted" ? "Sent" : label} {date(value, false, true)}
+        {label === "Submitted" ? t("Sent", "已发送") : label}{" "}
+        {date(value, false, true, locale)}
       </span>
     </time>
   );
 }
 
 function InstructionSource({ quote }: { quote: string }) {
+  const { t } = useLanguage();
+
   const id = useId();
   return (
     <>
       <button
         className="instruction-source"
-        aria-label="Show course instructions"
+        aria-label={t("Show course instructions", "显示课程要求")}
         popoverTarget={id}
-        title="View course instructions"
+        title={t("View course instructions", "查看课程要求")}
       >
         <Info size={14} />
       </button>
@@ -168,11 +183,11 @@ function InstructionSource({ quote }: { quote: string }) {
         <button
           popoverTarget={id}
           popoverTargetAction="hide"
-          aria-label="Close course instructions"
+          aria-label={t("Close course instructions", "关闭课程要求")}
         >
           <X size={16} />
         </button>
-        <strong>Canvas instructions</strong>
+        <strong>{t("Canvas instructions", "Canvas 要求")}</strong>
         <blockquote>{quote}</blockquote>
       </div>
     </>
@@ -196,6 +211,9 @@ function gradingContext(source: LibrarySource) {
 }
 
 export function SubmissionDetails({ source }: { source: LibrarySource }) {
+  const { t } = useLanguage();
+
+  const local = useMaterialLabel();
   const state = source.submission_state;
   if (!state || !source.checked_at) return null;
   const method = methodLabel(source);
@@ -208,45 +226,50 @@ export function SubmissionDetails({ source }: { source: LibrarySource }) {
         !["reading", "preparation"].includes(source.activity_kind ?? ""))) ||
     state === "graded_only";
   return (
-    <section className="submission-detail" aria-label="Canvas activity">
+    <section
+      className="submission-detail"
+      aria-label={t("Canvas activity", "Canvas 活动")}
+    >
       {activity && (
         <strong>
           {source.activity_kind === "appointment"
-            ? "Arrange a meeting"
-            : activityName(source)}
+            ? t("Arrange a meeting", "安排会面")
+            : local(activityName(source))}
         </strong>
       )}
       {submitted && source.submitted_at ? (
         <span className="submission-badge submitted">
-          <Stamp label="Submitted" value={source.submitted_at} />
+          <Stamp label={t("Submitted", "已提交")} value={source.submitted_at} />
         </span>
       ) : (
         <SubmissionBadge source={source} />
       )}
-      {source.submission_rule === "no_upload" && <span>No upload needed</span>}
+      {source.submission_rule === "no_upload" && (
+        <span>{t("No upload needed", "无需上传")}</span>
+      )}
       {source.submission_rule === "required" && !method && (
-        <span>Submission required</span>
+        <span>{t("Submission required", "需要提交")}</span>
       )}
       {source.submission_rule === "optional" && state !== "optional" && (
-        <span>Optional</span>
+        <span>{t("Optional", "可选")}</span>
       )}
       {method && (
         <strong>
-          {method}
-          {source.submission_rule === "required" && " required"}
+          {local(method)}
+          {source.submission_rule === "required" && t(" required", "（必需）")}
         </strong>
       )}
-      {source.submission_locked && <span>Locked</span>}
-      {source.submission_late && <span>Late</span>}
+      {source.submission_locked && <span>{t("Locked", "已锁定")}</span>}
+      {source.submission_late && <span>{t("Late", "迟交")}</span>}
       {source.due_at && (
-        <Stamp label={dateLabel(source)} value={source.due_at} />
+        <Stamp label={local(dateLabel(source))} value={source.due_at} />
       )}
       {source.submitted_at && !submitted && (
-        <Stamp label="Submitted" value={source.submitted_at} />
+        <Stamp label={t("Submitted", "已提交")} value={source.submitted_at} />
       )}
       {(note || source.instruction_excerpt) && (
         <div className="grading-context">
-          {note}
+          {local(note)}
           {source.instruction_excerpt && (
             <InstructionSource quote={source.instruction_excerpt} />
           )}

@@ -1,3 +1,4 @@
+import { useLanguage } from "../../shared/ui/Language";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Tags, Upload, ListChecks, RefreshCw } from "lucide-react";
@@ -81,10 +82,12 @@ function linkedSource(m: Material): LibrarySource {
 }
 
 export function MaterialsPage({ course }: { course: Course | null }) {
+  const { t } = useLanguage();
+
   if (!course)
     return (
       <>
-        <Heading title="Materials" />
+        <Heading title={t("Materials", "课程资料")} />
         <CourseNeeded />
       </>
     );
@@ -92,6 +95,8 @@ export function MaterialsPage({ course }: { course: Course | null }) {
 }
 
 function Library({ course }: { course: Course }) {
+  const { t } = useLanguage();
+
   const viewKey = "cyp-library-view-" + course.id;
   const [params, setParams] = useSearchParams();
   const requested = Number(params.get("material")) || null;
@@ -248,7 +253,10 @@ function Library({ course }: { course: Course }) {
       setQuery((current) => ({ ...current }));
     } catch {
       setError(
-        "Couldn’t check submissions. Check Canvas for your latest status.",
+        t(
+          "Couldn’t check submissions. Check Canvas for your latest status.",
+          "无法核对提交情况，请查看 Canvas。",
+        ),
       );
     } finally {
       setBusy(null);
@@ -264,7 +272,10 @@ function Library({ course }: { course: Course }) {
       setRevision((n) => n + 1);
     } catch {
       setError(
-        "Couldn’t sync materials. Check the Canvas connection in Settings and try again.",
+        t(
+          "Couldn’t sync materials. Check the Canvas connection in Settings and try again.",
+          "同步失败，请在设置里检查 Canvas 连接后重试。",
+        ),
       );
     } finally {
       setBusy(null);
@@ -275,7 +286,7 @@ function Library({ course }: { course: Course }) {
     <div className="source-library motion-fade">
       <Heading
         course={course}
-        title="Materials"
+        title={t("Materials", "课程资料")}
         subtitle={
           <MaterialsMetrics
             page={page}
@@ -291,7 +302,8 @@ function Library({ course }: { course: Course }) {
                 disabled={!!busy}
                 onClick={() => setPanel("review")}
               >
-                <Tags size={14} /> Review suggestions ({page.review_count})
+                <Tags size={14} /> {t("Review suggestions (", "复核建议（")}
+                {page.review_count})
               </button>
             )}
             {query.view === "work" && summary?.linked ? (
@@ -301,7 +313,9 @@ function Library({ course }: { course: Course }) {
                 onClick={() => void checkSubmissions()}
               >
                 <ListChecks size={14} />
-                {busy === "check" ? "Checking..." : "Check submissions"}
+                {busy === "check"
+                  ? t("Checking...", "检查中…")
+                  : t("Check submissions", "检查提交情况")}
               </button>
             ) : (
               <>
@@ -322,7 +336,7 @@ function Library({ course }: { course: Course }) {
                   onClick={() => file.current?.click()}
                 >
                   <Upload size={14} />
-                  Upload files
+                  {t("Upload files", "上传文件")}
                 </button>
               </>
             )}
@@ -333,7 +347,9 @@ function Library({ course }: { course: Course }) {
                 onClick={() => void sync()}
               >
                 <RefreshCw size={14} />
-                {busy === "sync" ? "Syncing…" : "Sync Canvas"}
+                {busy === "sync"
+                  ? t("Syncing…", "同步中…")
+                  : t("Sync Canvas", "同步 Canvas")}
               </button>
             )}
           </div>
@@ -344,13 +360,20 @@ function Library({ course }: { course: Course }) {
         query.view !== "work" &&
         summary?.last_sync?.sync_failed && (
           <div className="error-banner" role="alert">
-            Canvas couldn’t finish syncing. Try Sync Canvas again.
+            {t(
+              "Canvas couldn’t finish syncing. Try Sync Canvas again.",
+              "Canvas 同步中断，请重试。",
+            )}
           </div>
         )}
       {error && (
         <div className="error-banner" role="alert">
           {error}
-          {!page && <button onClick={() => change(initial)}>Reset view</button>}
+          {!page && (
+            <button onClick={() => change(initial)}>
+              {t("Reset view", "重置视图")}
+            </button>
+          )}
         </div>
       )}
       {notice && (
@@ -401,7 +424,9 @@ function Library({ course }: { course: Course }) {
           !compact &&
           !!page?.matched && (
             <aside className="library-empty">
-              {loading ? "Loading details…" : "Choose a material to preview."}
+              {loading
+                ? t("Loading details…", "加载详情中…")
+                : t("Choose a material to preview.", "选择一份资料预览。")}
             </aside>
           )
         )}

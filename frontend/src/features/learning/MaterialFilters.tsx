@@ -1,3 +1,5 @@
+import { useMaterialLabel } from "./materialLanguage";
+import { useLanguage } from "../../shared/ui/Language";
 import { useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type { LibraryPage, LibraryQuery } from "../../shared/api";
@@ -55,6 +57,8 @@ export function MaterialFilters({
   apply: (filters: Filters) => void;
   onClose: () => void;
 }) {
+  const { t } = useLanguage();
+
   const [draft, setDraft] = useState<Filters>(() => ({
     include_page_assets: query.include_page_assets,
     canvas_type: query.canvas_type,
@@ -71,7 +75,10 @@ export function MaterialFilters({
     dialog.showModal();
     return () => dialog.close();
   }, []);
-  const title = work ? "Filter submissions" : "Filter materials";
+  const local = useMaterialLabel();
+  const title = work
+    ? t("Filter submissions", "筛选提交情况")
+    : t("Filter materials", "筛选资料");
 
   function field(
     name: Exclude<Facet, "include_page_assets">,
@@ -83,15 +90,15 @@ export function MaterialFilters({
     if (choices.length < 2 && value === clearFacets[name]) return null;
     return (
       <label>
-        {label}
+        {local(label)}
         <select
           value={value}
-          aria-label={label}
+          aria-label={local(label)}
           onChange={(e) => setDraft({ ...draft, [name]: e.target.value })}
         >
           {choices.map(([key, text]) => (
             <option key={key} value={key}>
-              {text}
+              {local(text)}
             </option>
           ))}
           {!Object.hasOwn(options, value) && (
@@ -114,7 +121,7 @@ export function MaterialFilters({
     >
       <header>
         <h2>{title}</h2>
-        <button aria-label="Close" onClick={close}>
+        <button aria-label={t("Close", "关闭")} onClick={close}>
           <X size={17} />
         </button>
       </header>
@@ -179,21 +186,25 @@ export function MaterialFilters({
                   setDraft({ ...draft, include_page_assets: e.target.checked })
                 }
               />
-              Include page graphics ({page.page_asset_count})
+              {t("Include page graphics (", "包含页面装饰（")}
+              {page.page_asset_count})
             </label>
           )}
           <div className="filter-buttons">
             {countFacets(draft) > 0 && (
               <button
                 type="button"
-                aria-label="Reset filters"
+                aria-label={t("Reset filters", "重置筛选")}
                 onClick={() => setDraft(clearFacets)}
               >
-                Reset
+                {t("Reset", "重置")}
               </button>
             )}
-            <button className="primary" aria-label="Apply filters">
-              Apply
+            <button
+              className="primary"
+              aria-label={t("Apply filters", "应用筛选")}
+            >
+              {t("Apply", "应用")}
             </button>
           </div>
         </div>
